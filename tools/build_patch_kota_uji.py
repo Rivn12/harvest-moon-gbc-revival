@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Bangun patch kota jalan bebas Harvest Moon GBC (USA), tahap 5.
+"""Bangun patch kota tahap 6 FINAL Harvest Moon GBC (USA).
+
+Satu IPS gabungan jalur B (kota jalan bebas) + jalur C
+(Sari berhati/jadwal/jualan + Raka) + perbaikan bug shipping
+Exit kota jam 16. Tidak ada lagi IPS kota dan IPS NPC kota
+terpisah yang urutannya bisa salah: terapkan IPS ini
+TERAKHIR sesudah HUD/teks/NPC farm (dispatcher superset).
 
 Empat area luar yang tileset-nya sama jadi kota uji jalan
 bebas, ditambah kolam timur asli sebagai taman kota:
@@ -7,26 +13,35 @@ bebas, ditambah kolam timur asli sebagai taman kota:
 - mode 8  pusat kota (dari gudang alat): 4 bangunan, 2 kios,
   plaza, pohon, jalan, pagar. Pintu utara mode 10, barat
   mode 11, timur mode 9 kolam asli, selatan balik gudang,
-  plus pintu kedai di bangunan barat laut -> interior mode 12.
+  plus 4 pintu bangunan -> interior mode 12 (tahap 6: kedai
+  Sari, toko bunga Rani, toko alat Dimas, restoran Bimo;
+  sub-area dipilih posisi pemain, NPC plaza Tia berkeliaran,
+  layanan toko asli mode 20/23 + transaksi makan Bimo).
 - mode 10 district utara: 2 bangunan, kios, plaza, pohon,
   pintu selatan balik pusat.
 - mode 11 district barat (baru tahap 5): 2 bangunan, kios,
   plaza, pohon, pintu timur balik pusat. Hambatan ladang Peri
   tahap 4 dibuka dengan NOP panggilan soil di setup mode
   11/12 (asm/src/mod_kota_uji.asm, CGB bank 14 + DMG bank 46).
-- mode 12 interior kedai Sari (baru tahap 5): rak, meja,
-  karpet, NPC kota pertama Sari diam + dialog Indonesia,
-  pintu selatan balik pusat di depan kedai (spawn $CC7A=4
-  ditambah handler spawn/scroll, tabel asli hanya 0..3).
+- mode 12 interior bersama 4 bangunan pusat (tahap 5 kedai,
+  tahap 6 multiplex sub-area): rak, meja, karpet, NPC per
+  sub-area + dialog Indonesia, pintu selatan balik pusat di
+  depan bangunan asal (spawn $CC7A=4 ditambah handler
+  spawn/scroll per sub-area, tabel asli hanya 0..3).
+  Layout ruang sama untuk keempatnya; yang beda NPC, palet,
+  dialog, dan layanannya.
 - mode 9 timur: kolam asli dipertahankan sebagai taman kota.
 
 Tilemap + atribut CGB dikompres encoder LZ optimal
 (tools/lz_tilemap.py) dan harus muat slot stream asli tiap
-mode; grid collision/warp diganti di bank 47. Kode NPC kota +
-dispatcher superset HUD/NPC/kota dirakit RGBDS dari
-asm/src/mod_kota_uji.asm lalu di-overlay; launcher menerapkan
-kota terakhir. ROM mod lokal build/, yang dibagikan hanya IPS
-~/workspace/your_files/Mod-HMGBC-KotaUji.ips.
+mode; grid collision/warp diganti di bank 47. Kode kota
+(asm/src/mod_kota_uji.asm) lalu lapisan NPC tahap 6
+(asm/src/mod_npc_kota_tahap6.asm, dispatcher superset v2)
+dirakit RGBDS dan di-overlay berurutan di builder ini.
+ROM mod lokal build/, yang dibagikan hanya IPS
+~/workspace/your_files/Mod-HMGBC-KotaTahap6.ips (alias
+Mod-HMGBC-KotaUji.ips isi sama persis, supaya toggle kota
+lama tetap menunjuk patch final).
 
 Pakai: python3 tools/build_patch_kota_uji.py
 """
@@ -55,7 +70,7 @@ PUSAT = [
     "###############",
     "#######U#######",   # pintu utara -> mode 10
     "#..BBB...BBB..#",
-    "#..BIB...BBB..#",   # I = pintu kedai Sari -> interior mode 12
+    "#..BIB...BIB..#",   # I = pintu kedai Sari / toko bunga Rani
     "#PPPPPPPPPPPPP#",
     "#.T..PPPPP..T.#",
     "#....PPPPP....#",
@@ -64,7 +79,7 @@ PUSAT = [
     "#.T.........T.#",
     "#PPPPPPPPPPPPP#",
     "WPPPPPPPPPPPPPE",   # barat -> 11, timur -> 9 kolam asli
-    "#..BBB...BBB..#",
+    "#..BIB...BIB..#",   # I = pintu toko alat Dimas / restoran Bimo
     "#..BBB...BBB..#",
     "#######S#######",   # selatan balik gudang mode 5
 ]
@@ -252,7 +267,7 @@ def buat_tilemap(layout, sederhana=False, attr_sederhana=False):
                 blok(13, gy * 2 - 1, [[0x48, 0x49, 0x4A, 0x4B],
                                       [0x58, 0x59, 0x5A, 0x5B],
                                       [0x52, 0x53, 0x54, 0x55]])
-    # Pintu kedai: gerbang di muka selatan bangunan barat laut.
+    # Pintu interior: gerbang di muka bangunan (sel I).
     for gy, baris in enumerate(layout):
         for gx, sel in enumerate(baris):
             if sel == "I":
@@ -310,7 +325,7 @@ def offset(bank, alamat):
 
 def buat_ips(asli: bytes, mod: bytes) -> bytes:
     """IPS dari diff; celah sama <=8 byte digabung kecuali
-    melintasi flag mod $00F1/$00F2/$00F3 (record gabungan akan
+    melintasi flag mod $00F1-$00F4 (record gabungan akan
     menulis ulang flag mod lain dengan $FF dan mematikannya)."""
     out = bytearray(b"PATCH")
     i, n = 0, len(asli)
@@ -327,7 +342,7 @@ def buat_ips(asli: bytes, mod: bytes) -> bytes:
                 j += 1
             if (j < n and asli[j] != mod[j] and j - i <= 8
                     and not any(i <= f < j
-                                for f in (0x00F1, 0x00F2, 0x00F3))):
+                                for f in (0x00F1, 0x00F2, 0x00F3, 0x00F4))):
                 i = j
                 while i < n and asli[i] != mod[i]:
                     i += 1
@@ -350,15 +365,19 @@ def main():
     assert asli[0x0529:0x052C] == bytes([0xCD, 0x6C, 0x05])
     assert asli[0x04F6:0x04F9] == bytes([0xCD, 0x3A, 0x26])
     assert asli[0x00E4:0x00F4] == b"\xff" * 16
-    assert asli[0x3421 + 84 * 3:0x3421 + 84 * 3 + 3] == \
-        bytes([0xD1, 0x75, 0x07]), "id pesan 84 bukan placeholder"
+    for id_pesan in range(84, 91):
+        awal = 0x3421 + id_pesan * 3
+        assert asli[awal:awal + 3] == bytes([0xD1, 0x75, 0x07]), \
+            f"id pesan {id_pesan} bukan placeholder"
     for bank, alamat in [(14, 0x6260), (14, 0x6268), (14, 0x6766),
                          (14, 0x676E), (46, 0x6208), (46, 0x6210),
                          (46, 0x6701), (46, 0x6709)]:
         awal = offset(bank, alamat)
         assert asli[awal:awal + 3] == bytes([0xCD, 0x7F, 0x21]), \
             f"call soil {bank}:{alamat:#x} berubah"
-    # Rakit kode kota (NPC Sari, dispatcher, NOP soil, spawn).
+    assert set(asli[offset(11, 0x7C17):offset(11, 0x8000)]) == {0xFF}, \
+        "padding bank 11 dialog kota tidak kosong"
+    # Rakit kode kota (NPC kota, dispatcher, NOP soil, spawn).
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     obj = build / "mod_kota_uji.o"
@@ -371,10 +390,34 @@ def main():
                     "-o", str(overlay), str(obj)], check=True)
     mod = bytearray(overlay.read_bytes())
     assert len(mod) == len(asli)
+    # Dugaan byte asli situs lapisan tahap 6 + shipping.
+    assert asli[offset(9, 0x42C2):offset(9, 0x42C5)] == \
+        bytes([0xCC, 0x1D, 0x43]), "call koleksi shipping berubah"
+    assert asli[offset(41, 0x42B5):offset(41, 0x42B8)] == \
+        bytes([0xCC, 0x10, 0x43]), "call koleksi shipping DMG berubah"
+    for id_pesan in (91, 92, 93):
+        awal = 0x3421 + id_pesan * 3
+        assert asli[awal:awal + 3] == bytes([0xD1, 0x75, 0x07]), \
+            f"id pesan {id_pesan} bukan placeholder"
+    # Overlay lapisan NPC tahap 6 (Sari/Raka) di atas kota:
+    # dispatcher superset v2 + dialog 84/91-93 menang di sini.
+    dasar6 = build / "HarvestMoonGBC-KotaTahap6-dasar.gbc"
+    dasar6.write_bytes(mod)
+    obj6 = build / "mod_npc_kota_tahap6.o"
+    overlay6 = build / "HarvestMoonGBC-KotaTahap6-overlay.gbc"
+    subprocess.run([str(rgbds / "rgbasm"), "-i", str(ROOT / "asm/src"),
+                    "-o", str(obj6),
+                    str(ROOT / "asm/src/mod_npc_kota_tahap6.asm")],
+                   check=True)
+    subprocess.run([str(rgbds / "rgblink"), "-O", str(dasar6),
+                    "-o", str(overlay6), str(obj6)], check=True)
+    mod = bytearray(overlay6.read_bytes())
+    assert len(mod) == len(asli)
     izin = [(0x014E, 0x0150), (0x00E4, 0x00F4), (0x0529, 0x052C),
             (0x04F6, 0x04F9), (0x3FE6, 0x3FF3),
-            (0x3421 + 84 * 3, 0x3421 + 84 * 3 + 3),
-            (offset(9, 0x7600), offset(9, 0x7700)),
+            (0x3421 + 84 * 3, 0x3421 + 91 * 3),
+            (offset(9, 0x7600), offset(9, 0x7700)),  # dispatcher
+            (offset(11, 0x7C17), 12 * 0x4000),      # dialog kota
             (offset(15, 0x7900), 16 * 0x4000),
             (offset(14, 0x5142), offset(14, 0x5145)),
             (offset(14, 0x517B), offset(14, 0x517E)),
@@ -382,14 +425,24 @@ def main():
             (offset(14, 0x6268), offset(14, 0x626B)),
             (offset(14, 0x6766), offset(14, 0x6769)),
             (offset(14, 0x676E), offset(14, 0x6771)),
-            (offset(14, 0x67F8), offset(14, 0x6880)),
+            (offset(14, 0x67F8), offset(14, 0x6900)),
             (offset(46, 0x511F), offset(46, 0x5122)),
             (offset(46, 0x5158), offset(46, 0x515B)),
             (offset(46, 0x6208), offset(46, 0x620B)),
             (offset(46, 0x6210), offset(46, 0x6213)),
             (offset(46, 0x6701), offset(46, 0x6704)),
             (offset(46, 0x6709), offset(46, 0x670C)),
-            (offset(46, 0x6793), offset(46, 0x6810))]
+            (offset(46, 0x6793), offset(46, 0x6880)),
+            # Lapisan tahap 6 + perbaikan shipping.
+            (0x00F4, 0x00F5),
+            (0x3421 + 91 * 3, 0x3421 + 94 * 3),
+            (offset(9, 0x42C2), offset(9, 0x42C5)),
+            (offset(41, 0x42B5), offset(41, 0x42B8)),
+            (offset(31, 0x7932), 32 * 0x4000),
+            (offset(28, 0x7ACD), 29 * 0x4000),
+            (offset(38, 0x7A63), 39 * 0x4000),
+            (offset(6, 0x7B06), 7 * 0x4000),
+            (offset(32, 0x7700), 33 * 0x4000)]
     for nama, layout, pintu, tilemaps, (alamat_attr, slot_attr), \
             (alamat_grid, ukuran_grid), sederhana in DISTRICT:
         if sederhana == "interior":
@@ -426,13 +479,14 @@ def main():
         assert any(a <= i < b for a, b in izin), f"diff di luar izin {i:#x}"
     out = ROOT / "build/HarvestMoonGBC-KotaUji-mod.gbc"
     out.write_bytes(mod)
-    ips_path = Path.home() / "workspace/your_files/Mod-HMGBC-KotaUji.ips"
     ips = buat_ips(asli, mod)
-    ips_path.write_bytes(ips)
     assert terapkan_ips(asli, ips) == mod
     print(f"ROM mod lokal: {out} MD5 {md5(mod)}")
     print(f"byte berubah: {len(beda)}")
-    print(f"IPS: {ips_path} ({len(ips)} byte) MD5 {md5(ips)}")
+    for nama in ("Mod-HMGBC-KotaTahap6.ips", "Mod-HMGBC-KotaUji.ips"):
+        ips_path = Path.home() / "workspace/your_files" / nama
+        ips_path.write_bytes(ips)
+        print(f"IPS: {ips_path} ({len(ips)} byte) MD5 {md5(ips)}")
     return 0
 
 

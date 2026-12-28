@@ -1,0 +1,172 @@
+; Dialog Raka A (level + jadwal) — DIHASILKAN
+; tools/dialog_kota_tahap6.py, jangan edit manual.
+; Indeks satuan 86 byte: 0..9 level hati, 10..12 jadwal.
+    ; hati level 0 varian 0
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$34,$EF,$EF,$EF,$EF
+    db $07,$1A,$25,$28,$40,$EF,$00,$24,$2E,$EF,$11,$1A,$24,$1A,$4C,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $00,$24,$2E,$EF,$23,$1A,$20,$1A,$EF,$24,$22,$28,$2C,$EF,$EF,$EF
+    db $29,$1A,$24,$1A,$27,$EF,$1D,$22,$EF,$24,$28,$2D,$1A,$4C,$EF,$EF
+    db $FF
+    ; hati level 0 varian 1
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$34,$EF,$EF,$EF,$EF
+    db $01,$1A,$2B,$2E,$EF,$25,$22,$21,$1A,$2D,$EF,$24,$1A,$26,$2E,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $1D,$22,$EF,$24,$28,$2D,$1A,$EF,$27,$22,$21,$4C,$EF,$EF,$EF,$EF
+    db $12,$1A,$25,$1A,$26,$EF,$24,$1E,$27,$1A,$25,$EF,$32,$1A,$4C,$EF
+    db $FF
+    ; hati level 1 varian 0
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$35,$EF,$EF,$EF,$EF
+    db $0A,$1E,$2D,$1E,$26,$2E,$EF,$25,$1A,$20,$22,$40,$EF,$EF,$EF,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $07,$1E,$30,$1A,$27,$26,$2E,$EF,$2C,$1E,$21,$1A,$2D,$EF,$EF,$EF
+    db $2C,$1E,$26,$2E,$1A,$EF,$24,$1A,$27,$41,$EF,$EF,$EF,$EF,$EF,$EF
+    db $FF
+    ; hati level 1 varian 1
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$35,$EF,$EF,$EF,$EF
+    db $0F,$1A,$20,$22,$EF,$1D,$22,$EF,$24,$28,$2D,$1A,$EF,$EF,$EF,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $1E,$27,$1A,$24,$EF,$32,$1A,$EF,$2E,$1D,$1A,$2B,$1A,$27,$32,$1A
+    db $2C,$1E,$23,$2E,$24,$EF,$1B,$1A,$27,$20,$1E,$2D,$4C,$EF,$EF,$EF
+    db $FF
+    ; hati level 2 varian 0
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$36,$EF,$EF,$EF,$EF
+    db $12,$2E,$1D,$1A,$21,$EF,$24,$1A,$2C,$22,$21,$EF,$EF,$EF,$EF,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $26,$1A,$24,$1A,$27,$EF,$21,$1E,$30,$1A,$27,$26,$2E,$41,$EF,$EF
+    db $09,$1A,$27,$20,$1A,$27,$EF,$2D,$1E,$25,$1A,$2D,$EF,$32,$1A,$4C
+    db $FF
+    ; hati level 2 varian 1
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$36,$EF,$EF,$EF,$EF
+    db $01,$2E,$2D,$2E,$21,$EF,$29,$1A,$24,$1A,$27,$41,$EF,$EF,$EF,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $13,$1A,$27,$32,$1A,$EF,$1A,$24,$2E,$EF,$1A,$23,$1A,$4C,$EF,$EF
+    db $12,$22,$1A,$29,$EF,$1B,$1A,$27,$2D,$2E,$EF,$24,$28,$24,$4C,$EF
+    db $FF
+    ; hati level 3 varian 0
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$37,$EF,$EF,$EF,$EF
+    db $0D,$20,$28,$1B,$2B,$28,$25,$EF,$1D,$1E,$27,$20,$1A,$27,$26,$2E
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $2C,$1E,$25,$1A,$25,$2E,$EF,$27,$32,$1A,$26,$1B,$2E,$27,$20,$4C
+    db $0C,$1A,$24,$1A,$2C,$22,$21,$EF,$32,$1A,$4C,$EF,$EF,$EF,$EF,$EF
+    db $FF
+    ; hati level 3 varian 1
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$37,$EF,$EF,$EF,$EF
+    db $0A,$1A,$26,$2E,$EF,$29,$1E,$2B,$21,$1A,$2D,$22,$1A,$27,$EF,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $1B,$1A,$27,$20,$1E,$2D,$EF,$2C,$1A,$26,$1A,$EF,$EF,$EF,$EF,$EF
+    db $21,$1E,$30,$1A,$27,$26,$2E,$EF,$32,$1A,$4C,$EF,$EF,$EF,$EF,$EF
+    db $FF
+    ; hati level 4 varian 0
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$38,$EF,$EF,$EF,$EF
+    db $0A,$28,$2D,$1A,$EF,$22,$27,$22,$EF,$26,$1A,$24,$22,$27,$EF,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $2C,$1E,$2B,$2E,$EF,$2C,$1E,$23,$1A,$24,$EF,$24,$1A,$26,$2E,$EF
+    db $2C,$1E,$2B,$22,$27,$20,$EF,$26,$1A,$26,$29,$22,$2B,$4C,$EF,$EF
+    db $FF
+    ; hati level 4 varian 1
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$07,$1A,$2D,$22,$EF,$38,$EF,$EF,$EF,$EF
+    db $09,$1A,$25,$1A,$27,$EF,$1B,$1A,$2B,$1E,$27,$20,$EF,$32,$2E,$24
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $24,$1E,$25,$22,$25,$22,$27,$20,$EF,$24,$28,$2D,$1A,$4C,$EF,$EF
+    db $09,$1A,$27,$23,$22,$EF,$25,$21,$28,$4C,$EF,$EF,$EF,$EF,$EF,$EF
+    db $FF
+    ; jadwal 0
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF
+    db $0F,$1A,$20,$22,$40,$EF,$00,$24,$2E,$EF,$25,$1A,$20,$22,$EF,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $1C,$1E,$24,$EF,$24,$22,$28,$2C,$EF,$2E,$2D,$1A,$2B,$1A,$4C,$EF
+    db $12,$1E,$26,$1A,$27,$20,$1A,$2D,$EF,$32,$1A,$4C,$EF,$EF,$EF,$EF
+    db $FF
+    ; jadwal 1
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF
+    db $12,$22,$1A,$27,$20,$40,$EF,$00,$24,$2E,$EF,$25,$1A,$20,$22,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $1D,$22,$EF,$1B,$1A,$2B,$1A,$2D,$EF,$24,$28,$2D,$1A,$4C,$EF,$EF
+    db $12,$1A,$27,$2D,$1A,$22,$EF,$1D,$2E,$25,$2E,$EF,$32,$1A,$4C,$EF
+    db $FF
+    ; jadwal 2
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $11,$00,$0A,$00,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF,$EF
+    db $07,$1A,$2B,$22,$EF,$22,$27,$22,$EF,$25,$22,$1B,$2E,$2B,$4C,$EF
+    db $FE
+    db $00,$00,$00,$00,$00,$00
+    dw CallbackRakaA
+    db $00,$00
+    db $00,$24,$2E,$EF,$26,$1A,$22,$27,$EF,$1D,$22,$EF,$EF,$EF,$EF,$EF
+    db $29,$25,$1A,$33,$1A,$EF,$1A,$23,$1A,$EF,$32,$1A,$4C,$EF,$EF,$EF
+    db $FF

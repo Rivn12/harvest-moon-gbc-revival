@@ -298,3 +298,25 @@ dispatch baris/kolom bank 15 per sel, NPC `$c820` dekat
 screenshot tahap 5). Detail: `docs/sistem-game.md`,
 `LAPORAN-TAHAP5-JALUR-A.md`. Mod/launcher tidak disentuh
 jalur ini.
+
+## Tahap 6 — kota berfungsi, integrasi final (28 Desember 2026)
+
+| Ukuran | Nilai |
+|---|---:|
+| IPS kota final | 11.322 byte, MD5 `331a5fcd0377738d4a026ddd85b1b165` |
+| Byte ROM berubah | 10.421, hanya wilayah izin builder |
+| Toggle audit | 32/32 kombinasi HUD/teks/NPC/kota x CGB/DMG |
+| Kota asli terpetakan | 8 node mode 19, toko mode 20-26, possessions 27 |
+
+Jalur A memetakan kota asli (jam, katalog, transaksi, 44 cek
+emulator) dan menemukan bug shipping Exit jam 16.00. Jalur B
+membuat kota jalan bebas berfungsi: 4 interior, layanan toko
+asli tersambung, transaksi Bimo, Tia berkeliaran. Jalur C
+menambah Sari/Raka berhati + jadwal + hadiah + jualan Sari.
+Integrator menggabungkan B+C jadi satu IPS (gerbang kedai
+sub-area, Tia jalur selatan plaza, jadwal Sari cek sub-area,
+dialog kota pindah bank 11, palet hati diperbaiki) dan
+memperbaiki bug shipping di CGB + DMG. Laporan akhir:
+`LAPORAN-TAHAP6.md`; detail jalur di `LAPORAN-TAHAP6-JALUR-*.md`,
+sistem kota asli di `docs/sistem-kota.md`, kota jalan bebas di
+`docs/keliling-map.md`.

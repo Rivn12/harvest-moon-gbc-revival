@@ -418,3 +418,87 @@ Detail + bukti: `LAPORAN-TAHAP5-JALUR-B.md`.
   total tulis VRAM tetap 8 byte/frame (pelajaran LY144).
 - Slot stream: barat tilemap 220/228, atribut 130/136;
   interior tilemap 158/179, atribut 125/129.
+
+## Kota berfungsi tahap 6 jalur B (4 interior + layanan asli)
+
+Patch diperbarui `Mod-HMGBC-KotaUji.ips` (5.739 byte, MD5
+`c4fd1535e3d7a85917c9333e568e916a`), builder
+`tools/build_patch_kota_uji.py` + kode
+`asm/src/mod_kota_uji.asm`, tes `tools/tes_tahap6_kota.py`.
+Detail + audit bug: `LAPORAN-TAHAP6-JALUR-B.md`.
+
+- **Empat bangunan pusat bisa dimasuki**: kedai Sari (barat
+  laut), toko bunga Rani (timur laut), toko alat Dimas
+  (barat daya), restoran Bimo (tenggara). Keempatnya memakai
+  ulang interior mode 12; sub-area `$CEF6` dipilih dari
+  posisi pemain saat mendekati pintu (utara/selatan dari y,
+  barat/timur dari x 120), spawn keluar per sub-area di
+  depan bangunan asal. Layout ruang sama; NPC, palet OBJ 5,
+  dialog (id pesan placeholder 84-86), dan layanan beda.
+- **Layanan asli tersambung**: ngobrol Rani/Dimas membuka
+  toko bunga mode 20 / toko alat mode 23 asli sesudah dialog
+  tutup (node `$CD2A` diset 1/5; keluar toko balik kota
+  node mode 19, perilaku asli). Beli benih lobak terbukti
+  uang 500->380 dan stok benih +1. Bimo jual makan 100G:
+  uang SRAM `$B8EF` berkurang, stamina +30 lewat AddStamina
+  asli `$1AE6`; uang kurang (id 88) dan kenyang (id 89)
+  tidak dipotong.
+- **NPC plaza Tia** berkeliaran horizontal x 88..152 y 120
+  di pusat (1 px/4 frame, berhenti saat dialog), dialog
+  id 90. Badan NPC kota tidak solid (bisa ditembus).
+- Dialog kota pindah ke padding bank 9 `$7700` (bank 15
+  tidak muat 7 id); dispatcher superset tetap, kota
+  diterapkan terakhir.
+- Audit bug tahap 6: 32/32 kombinasi toggle HUD/teks/NPC/
+  kota x CGB/DMG dari savestate pusat OK, dialog spam
+  A/B/arah/Start/Select tidak tumpang/warp, tidur maju hari
+  + save + reboot CONTINUE utuh. Bug ditemukan/diperbaiki:
+  deteksi sub-area utara selalu bunga (`xor a` menghapus
+  carry `cp` sebelum `jr c`).
+
+## Integrasi final tahap 6 (B + C satu IPS)
+
+Builder yang sama kini menghasilkan satu IPS final
+`Mod-HMGBC-KotaTahap6.ips` (11.322 byte, MD5
+`331a5fcd0377738d4a026ddd85b1b165`; alias
+`Mod-HMGBC-KotaUji.ips` isi sama) berisi kota jalan bebas +
+Sari/Raka tahap 6 + perbaikan shipping. Tidak ada urutan
+IPS kota vs NPC kota yang bisa salah lagi; IPS ini tetap
+diterapkan terakhir sesudah HUD/teks/NPC farm (dispatcher
+superset v2 bank 9, flag kota `$00F3`, tahap 6 `$00F4`).
+
+Keputusan integrasi:
+
+- **Kedai sub-area 0 digerbang** di `mod_kota_uji.asm`:
+  gambar/dialog/palet NPC kota lama dimatikan khusus kedai,
+  Sari terjadwal tahap 6 yang tampil (tidak dobel, tidak ada
+  dialog hantu saat Sari di plaza/barat/pulang). Gerbang
+  `ret` percobaan jalur C yang mematikan semua NPC kota
+  dicabut, jadi Rani/Dimas/Bimo/Tia tetap hidup.
+- **Tia digeser ke jalur selatan plaza y 152** (x 88..152)
+  supaya tidak bentrok Sari siang / Raka Minggu di
+  (120,120); ketiganya hidup bersamaan, dialog zona
+  tumpang tindih dimenangkan tahap 6 (VBlank jalan duluan).
+- **Jadwal Sari kedai pagi cek sub-area 0**: mode 12 dipakai
+  bersama 4 interior, tanpa cek ini Sari ikut tampil di
+  interior Rani/Dimas/Bimo pagi hari.
+- **Dialog kota pindah bank 11 `$7C17`** (946 byte): posisi
+  lama bank 9 `$7700` menimpa dialog level/hadiah NPC farm
+  di gabungan toggle. Bank 11 bebas di semua mod lain.
+- **Palet hati tahap 6 diperbaiki**: blok hati ditulis ke
+  palet OBJ 6 (indeks `$B0`), bukan mendarat di palet 4
+  entitas district.
+- **Bug shipping asli diperbaiki**: koleksi di Exit kota
+  jam 16 di-NOP (CGB bank 9 `$42C2`, DMG bank 41 `$42B5`),
+  event farm jam 17 mengoleksi sekali + dialog, tidur
+  membayarnya. Terbukti CGB+DMG, pembanding ROM asli masih
+  kehilangan shipping.
+
+Audit final (`tools/tes_tahap6_kota.py`,
+`tools/tes_tahap6_npc_kota.py`, `tools/tes_tahap6_final.py`):
+32/32 kombinasi toggle dari savestate farm (shadow OAM
+dibersihkan; kota off jalan dicek di farm karena grid mode 8
+asli mengunci spawn pusat), warp landing semua pintu,
+collision, dialog spam, plaza bertiga, interior pagi,
+dialog level farm gabungan, tidur/save/reboot. Detail:
+`LAPORAN-TAHAP6.md`.

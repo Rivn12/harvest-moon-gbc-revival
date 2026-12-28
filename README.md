@@ -1,103 +1,121 @@
-# Harvest Moon GBC Revival
+# Decompile Harvest Moon GBC (USA)
 
-Reverse engineering dan ekspansi fitur *Harvest Moon GB* (USA, SGB Enhanced,
-GB Compatible) — membongkar mesin game aslinya, memahaminya, lalu
-mengembangkannya lagi menjadi pengalaman bertani yang lebih hidup, terinspirasi
-*Friends of Mineral Town*: kota yang bisa dijelajahi, NPC dengan hati dan
-jadwal, dan pada akhirnya fitur pernikahan.
+Reverse engineering mandiri *Harvest Moon GB* versi USA (SGB Enhanced,
+GB Compatible) untuk pemakaian pribadi pemilik ROM. Target akhirnya:
+mod bebas ala *Friends of Mineral Town*, termasuk fitur nikah yang
+dibangun bertahap di atas mesin game aslinya.
 
-> **ROM tidak disertakan.** Proyek ini hanya berisi kode, dokumentasi, dan
-> perkakas. Semua build dan patch diterapkan ke salinan ROM milikmu sendiri.
+ROM tidak disertakan di proyek ini. Semua build mengambil ROM milik
+pengguna sebagai input lokal.
 
-## Status proyek
+## Keadaan tahap 6 — kota berfungsi (integrasi final)
 
-| Ukuran | Nilai |
-|---|---|
-| ROM acuan | 1 MiB, 64 bank, MBC3 + TIMER + RAM + BATT, SRAM 8 KiB |
-| MD5 ROM acuan | `498c0a50a5e5cde16127617a97ad6162` |
-| Rebuild | Byte-identical dengan ROM asli, terverifikasi |
-| Assembly readable | 446 label, 131.589 byte terverifikasi per rentang |
-| Cakupan jujur | 12,55% ROM · 57,1% kode terjangkau traversal · kode C 0% |
-| Tes mod gabungan | 15/15 kombinasi toggle lulus di emulator (CGB & DMG) |
+- Satu IPS kota final `Mod-HMGBC-KotaTahap6.ips` (alias
+  `Mod-HMGBC-KotaUji.ips`, isi sama): kota jalan bebas 4
+  interior (kedai Sari, toko bunga Rani -> toko asli mode 20,
+  toko alat Dimas -> toko asli mode 23, restoran Bimo makan
+  100G), Tia berkeliaran jalur selatan plaza, Sari + Raka
+  berhati/jadwal/hadiah, Sari jualan benih wortel 200G.
+  Terapkan terakhir sesudah HUD/teks/NPC farm.
+- Sistem kota asli terpetakan: 8 node mode 19, jam toko,
+  katalog/harga/syarat, transaksi (`docs/sistem-kota.md`).
+- Bug shipping asli Exit kota jam 16.00 diperbaiki (CGB+DMG).
+- Audit final: 32/32 kombinasi toggle CGB+DMG, warp landing
+  semua pintu, dialog tidak tumpang, tidur/save/reboot utuh.
+  Detail: `LAPORAN-TAHAP6.md`.
 
-Game aslinya ditulis dalam assembly SM83, jadi "decompile" di sini berarti
-assembly yang diberi nama, dikomentari, dan diverifikasi rentang demi rentang
-terhadap ROM asli — bukan kode C. Persentase di atas dilaporkan apa adanya;
-detail per tahap ada di [`PROGRESS.md`](PROGRESS.md) dan
-[`docs/laporan/`](docs/laporan/).
+## Keadaan tahap 5 (jalur A)
 
-## Fitur yang sudah terbukti in-game
+- Assembly readable 446 label, 65.678 instruksi, 131.589 byte
+  terverifikasi byte-identik per rentang (12,55% ROM, 57,1%
+  kode traversal; 99 rentang IDENTIK, rebuild incbin
+  byte-identical). Kode C tetap 0%.
+- Mesin interaksi sel area luar terpetakan + terbukti
+  emulator: ambil jamur forage, tambang Pick Ax dispatch
+  baris/kolom bank 15, NPC area luar + afeksi/dialog ambang.
+  Detail: `LAPORAN-TAHAP5-JALUR-A.md`, `docs/sistem-game.md`.
 
-- **HUD Stamina** — bar stamina permanen ala *Friends of Mineral Town*,
-  berubah real-time tiap ayunan alat (hijau → kuning → merah), jalan di mode
-  Color maupun Game Boy lama.
-- **Teks Bahasa Indonesia + Rupiah** — 1.009 entri dialog, menu, item, dan
-  papan nama kota diterjemahkan dengan gaya natural dan sopan; harga dalam Rp.
-- **NPC + sistem hati** — NPC gadis desa (sprite hasil redesain contributor)
-  dengan hati 0–100 yang tersimpan di SRAM: ngobrol dan memberi hadiah
-  menaikkan hati, dialog berubah per level, ada event hati dan jadwal harian.
-- **Kota yang bisa dijelajahi** — area kota jalan bebas dengan plaza, taman
-  kolam, district utara dan barat, interior kedai yang bisa dimasuki, dan NPC
-  penjaga kedai bernama Sari.
-- **Launcher mod** — halaman web satu file untuk memilih ROM sendiri,
-  menyalakan mod dari daftar, dan mengunduh ROM hasil patch. Tanpa server,
-  ROM tidak pernah diunggah.
+## Keadaan tahap 4
 
-Semua fitur di atas diverifikasi di emulator dengan screenshot dan laporan tes;
-lihat [`docs/laporan/Laporan-Tes-HMGBC-Tahap5.md`](docs/laporan/Laporan-Tes-HMGBC-Tahap5.md).
+- Assembly readable 412 label, 57.776 instruksi, 115.641 byte
+  terverifikasi byte-identik per rentang (11,03% ROM, 50,2% kode
+  traversal; 93 rentang IDENTIK, rebuild incbin byte-identical).
+  Kode C tetap 0% (assembly SM83 asli). Sistem sapi/ayam, cuaca,
+  ekonomi, dan handler 42 mode terpetakan: `docs/sistem-game.md`.
+- Empat mod bisa digabung bebas lewat launcher web/APK (tanpa ROM,
+  tanpa izin internet): HUD Stamina, Teks Bahasa Indonesia +
+  Rupiah (1.002 entri, papan nama kota Indonesia, gaya natural
+  sopan), Fondasi NPC + Hati (hati SRAM 0–100, dialog per level,
+  hadiah benih, tampil di CGB dan DMG), dan Kota Uji diperluas
+  (pusat + district utara + taman kolam timur; bangunan dummy).
+  Overlap IPS hanya global checksum; 15/15 kombinasi toggle
+  terbukti sama IPS gabungan + checksum ulang.
+- Detail dan batas jujur: `LAPORAN-TAHAP4.md` dan `PROGRESS.md`.
 
-## Roadmap
+## Keadaan tahap 3 (jalur A)
 
-1. **Pernikahan** — lamaran, upacara, pasangan tinggal di rumah, lalu anak.
-   Fondasi hati, event, dan jadwal sudah hidup.
-2. **Kota yang makin hidup** — interior semua bangunan, NPC kota berikutnya,
-   hati dan jadwal untuk Sari, toko yang benar-benar berjualan.
-3. **Pertanian yang lebih kaya** — hewan baru, festival, item bertumpuk.
-4. **Readable terus naik** — bank demi bank diberi nama dan diverifikasi,
-   tanpa mengorbankan rebuild byte-identical.
+- Sistem game terpetakan dengan bukti: `docs/sistem-game.md` dan
+  `docs/dialog-encoding.md` (42 mode, peta/warp, tanaman lengkap,
+  hewan, cuaca/musim, ekonomi, alat, save, sprite).
+- Assembly bernama bank 0 + bank lain: 240 label, 23.444 byte kode
+  terverifikasi byte-identik per rentang (2,24% ROM, 10,2% kode
+  traversal; persen per bank di `docs/sistem-game.md`).
+- Audit SRAM bebas: kandidat `BA5D`–`BFEF`, usulan hati
+  `BA60`–`BA7F`, bukti sentinel emulator di `docs/audit-sram.md`.
 
-## Cara build & patch
+## Keadaan tahap 2 (jalur B)
 
-Kamu butuh salinan ROM *Harvest Moon GB* (USA) milikmu sendiri dan Python 3.
-Untuk assembly, proyek ini memakai [RGBDS](https://rgbds.gbdev.io/).
+- Mod HUD Stamina tersedia sebagai IPS dan toggle launcher:
+  `docs/mod-hud-stamina.md`.
+- Mod Teks Bahasa Indonesia + Rupiah tersedia sebagai IPS terpisah dan
+  toggle launcher: 371 entri/pola teks builder, 847 kemunculan fisik
+  di sisi DMG/CGB, 12 unit grafis font musim/hari/Rp.
+  Detail, contoh, pilihan kata, bukti tes, dan batasnya:
+  `docs/mod-teks-indonesia.md`.
+- Launcher web/APK bisa menerapkan HUD Stamina, Teks Indonesia, atau
+  gabungan keduanya. Dua IPS hanya tumpang tindih di global checksum;
+  launcher menghitung ulang checksum sesudah patch terpilih.
+  Detail launcher: `launcher/README.md`.
+- Bukti jalur B dari PyBoy CGB/DMG/gabungan dan tes logika Node;
+  hardware asli dan APK di HP asli belum dites.
 
-```sh
-# 1. Rebuild fondasi + verifikasi byte-identical
-cd asm
-make ROM=/path/ke/rom-kamu.gbc
-make readable        # assembly readable + verifikasi per rentang
-cd ..
+## Keadaan tahap 1
 
-# 2. Hasilkan patch IPS dari ROM milikmu
-python3 tools/build_mod_teks.py          # Teks Indonesia + Rupiah
-python3 tools/build_mod_fondasi_npc.py   # NPC + hati
-python3 tools/build_patch_kota_uji.py    # Kota yang bisa dijelajahi
+- ROM teridentifikasi: 1 MiB, 64 bank, MBC3+TIMER+RAM+BATT, SRAM 8 KiB,
+  MD5 `498c0a50a5e5cde16127617a97ad6162`.
+- Rebuild dari incbin per bank terbukti **byte-identical** dengan ROM asli.
+- Teks bukan ASCII; tabel karakter terdeduksi dan terbukti dari konteks.
+- Stamina terpetakan dari emulator: SRAM `B8ED`, 0–100, −2 per ayunan alat.
+- Ruang kosong kandidat fitur baru: 29.781 byte padding akhir bank.
 
-# 3. Terapkan IPS ke salinan ROM-mu (mis. dengan Lunar IPS),
-#    atau pakai launcher web di folder launcher/.
-```
-
-Patch IPS tidak dibagikan sebagai file biner di repo ini; builder di atas
-menghasilkannya secara deterministik dari ROM acuan, jadi hasilnya sama persis
-dengan yang dites maintainer.
-
-## Struktur proyek
+## Struktur
 
 | Folder | Isi |
 |---|---|
-| `asm/` | Assembly RGBDS: rebuild byte-identical, assembly readable, kode mod |
-| `tools/` | Builder patch, analisis ROM, dan skrip tes emulator |
-| `docs/` | Catatan sistem game, encoding dialog, audit SRAM, rencana mod |
-| `docs/laporan/` | Laporan per tahap dan laporan tes |
-| `research/` | Laporan riset awal: header, bank, teks, stamina |
-| `launcher/` | Launcher mod web satu file dan tes logikanya |
-| `assets/` | Sprite NPC hasil redesain contributor dan paletnya |
+| `research/` | Laporan riset per jalur (header/bank/teks, emulator/stamina, disassembly) |
+| `docs/` | Rencana mod bertahap, catatan sistem, dan dokumen mod |
+| `asm/` | Proyek assembly RGBDS: rebuild byte-identical + assembly readable bank 0 & bank lain |
+| `tools/` | Skrip analisis ROM, builder mod, embed launcher, dan tes emulator |
+| `launcher/` | Template launcher web/APK dan tes logikanya |
 
-## Kredit & lisensi
+## Cara build ulang
 
-Proyek fan non-komersial oleh maintainer dan contributor. *Harvest Moon*
-adalah merek dagang pemiliknya masing-masing; proyek ini tidak berafiliasi
-dengan Nintendo, Natsume, atau Marvelous, dan tidak mendistribusikan ROM,
-save, atau aset game asli. Kode dan dokumentasi orisinal di repo ini boleh
-dipelajari dan dikembangkan untuk keperluan non-komersial dengan mencantumkan
-sumbernya.
+```sh
+cd asm
+make ROM=/path/ke/rom-kamu.gbc   # rebuild + verifikasi byte-identical
+make readable                    # assembly readable bank 0 + bank lain + verifikasi
+cd ..
+python3 tools/build_mod_teks.py  # IPS teks Indonesia + Rupiah
+python3 tools/build_patch_kota_uji.py  # IPS kota tahap 6 final
+python3 tools/build_mod_fondasi_npc.py  # IPS fondasi NPC + hati
+.venv/bin/python tools/tes_mod_teks.py
+python3 tools/embed_launcher.py --build-apk
+```
+
+## Catatan kejujuran
+
+Ini fondasi, bukan decompile selesai. Kode C masih 0%; assembly readable
+baru 11,03% ROM. Persen dan batas tiap klaim ada di `PROGRESS.md`
+dan laporan tahap 1. Disassembly komunitas yang ada adalah versi Jepang
+dengan kebijakan anti-AI, jadi tidak dipakai — semua temuan dari ROM USA
+ini sendiri.
