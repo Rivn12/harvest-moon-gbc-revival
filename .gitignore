@@ -1,0 +1,19 @@
+# ROM, save, dan hasil build: milik pengguna, tidak pernah masuk repo.
+*.gbc
+*.gb
+*.gba
+*.sav
+*.srm
+*.apk
+build/
+asm/build/
+asm/src/banks.asm
+*.o
+*.sym
+*.map
+
+# Lingkungan dan cache lokal
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,9 @@
+Palet sprite NPC uji HM GBC (palet OBJ 6, Game Boy Color)
+0  transparan
+1  #422110  outline cokelat   (GBC RGB555 $0888)
+2  #EF3929  merah bandana/gaun  (GBC RGB555 $14FD)
+3  #FFD6A5  kulit wajah/celemek (GBC RGB555 $535F)
+
+Redesain boleh ganti 3 warnanya bebas, tetap maksimal
+3 warna + transparan. Warna akhir akan dibulatkan ke
+palet GBC (RGB555, 32 tingkat per kanal).

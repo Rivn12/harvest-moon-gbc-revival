@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher Mod — Harvest Moon GBC</title>
+<style>
+  :root { --hijau:#3e9b4f; --hijau-tua:#256b35; --cokelat:#8a5a2b; --kuning:#f2c94c;
+          --latar:#17251a; --kartu:#223528; --teks:#f5f7f2; --redup:#b9c8b4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         background:var(--latar); color:var(--teks); }
+  main { max-width:520px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:1.35rem; margin:8px 0 4px; }
+  .sub { color:var(--redup); margin:0 0 20px; font-size:.95rem; line-height:1.45; }
+  .kartu { background:var(--kartu); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .kartu h2 { font-size:1rem; margin:0 0 10px; }
+  .langkah { display:inline-block; background:var(--hijau); color:#fff; border-radius:50%;
+             width:22px; height:22px; line-height:22px; text-align:center;
+             font-size:.8rem; font-weight:700; margin-right:8px; vertical-align:middle; }
+  label.pilih-rom { display:block; text-align:center; padding:16px; border:2px dashed var(--hijau);
+                    border-radius:12px; cursor:pointer; font-weight:600; }
+  label.pilih-rom:active { background:rgba(62,155,79,.15); }
+  input[type=file] { display:none; }
+  #status-rom { margin-top:10px; font-size:.88rem; line-height:1.5; word-break:break-all; }
+  .ok { color:#8fe3a0; } .peringatan { color:var(--kuning); } .salah { color:#ff9d8a; }
+  .mod { display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid #35503c; }
+  .mod:first-of-type { border-top:none; }
+  .mod .info { flex:1; }
+  .mod .nama { font-weight:600; }
+  .mod .ket { color:var(--redup); font-size:.85rem; line-height:1.4; margin-top:2px; }
+  .segera { font-size:.72rem; background:#35503c; color:var(--kuning);
+            padding:2px 8px; border-radius:20px; font-weight:700; }
+  .saklar { position:relative; width:52px; height:30px; flex:none; }
+  .saklar input { opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
+  .saklar .rel { position:absolute; inset:0; background:#4c5f50; border-radius:30px;
+                 transition:.2s; pointer-events:none; }
+  .saklar .rel::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px;
+                        background:#fff; border-radius:50%; transition:.2s; }
+  .saklar input:checked + .rel { background:var(--hijau); }
+  .saklar input:checked + .rel::after { transform:translateX(22px); }
+  .saklar input:disabled { cursor:not-allowed; }
+  .saklar input:disabled + .rel { opacity:.35; }
+  button#terapkan { width:100%; padding:16px; font-size:1.05rem; font-weight:700; border:none;
+                    border-radius:12px; background:var(--hijau-tua); color:#fff; cursor:pointer; }
+  button#terapkan:disabled { background:#4c5f50; cursor:not-allowed; }
+  #status-hasil { margin-top:10px; font-size:.88rem; line-height:1.5; word-break:break-all; }
+  .catatan { color:var(--redup); font-size:.82rem; line-height:1.55; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🌾 Launcher Mod Harvest Moon GBC</h1>
+  <p class="sub">Pilih ROM <b>Harvest Moon GB</b> versi USA (.gbc) milikmu sendiri,
+     nyalakan mod yang kamu mau, lalu unduh ROM hasil mod-nya. Semua proses jalan di HP kamu,
+     ROM tidak diunggah ke mana pun. Launcher ini tidak menyediakan ROM game.</p>
+
+  <section class="kartu">
+    <h2><span class="langkah">1</span>Pilih ROM kamu</h2>
+    <label class="pilih-rom" for="berkas-rom">📁 Ketuk untuk memilih file .gbc</label>
+    <input type="file" id="berkas-rom" accept=".gbc">
+    <div id="status-rom">Belum ada ROM dipilih.</div>
+  </section>
+
+  <section class="kartu">
+    <h2><span class="langkah">2</span>Pilih mod</h2>
+    <div class="mod">
+      <div class="info">
+        <div class="nama">HUD Stamina <span class="segera" id="label-hud-stamina" hidden>MENUNGGU PATCH</span></div>
+        <div class="ket" id="ket-hud-stamina">Menampilkan indikator stamina di layar (HUD)
+             saat bermain.</div>
+      </div>
+      <label class="saklar">
+        <input type="checkbox" id="mod-hud-stamina" checked>
+        <span class="rel"></span>
+      </label>
+    </div>
+    <div class="mod">
+      <div class="info">
+        <div class="nama">Teks Bahasa Indonesia + Rupiah <span class="segera" id="label-teks-indonesia" hidden>MENUNGGU PATCH</span></div>
+        <div class="ket" id="ket-teks-indonesia">Menu, dialog, item, toko, harga, dan papan nama kota
+             berbahasa Indonesia natural; mata uang G menjadi Rp.</div>
+      </div>
+      <label class="saklar">
+        <input type="checkbox" id="mod-teks-indonesia" checked>
+        <span class="rel"></span>
+      </label>
+    </div>
+    <div class="mod">
+      <div class="info">
+        <div class="nama">Fondasi NPC + Hati <span class="segera" id="label-fondasi-npc" hidden>MENUNGGU PATCH</span></div>
+        <div class="ket" id="ket-fondasi-npc">NPC uji di farm (bisa dilewati) dengan hati 0-100 tersimpan di save
+             dan jadwal: pagi timur rumah, siang lebih timur, Minggu libur di
+             selatan pagar, malam pulang. Ngobrol +5 sekali sehari; hadiah
+             tombol B: benih favorit +15, benih lain +10, pakan +5, benih
+             rumput +3, obat ditolak -3, alat ditolak. Event hati pertama
+             jalan sekali saat level 1. Dialog berubah menurut jadwal dan
+             level hati. Jalan di GBC warna dan DMG. Fondasi uji, bukan
+             fitur nikah. Cadangkan save dulu sebelum pertama kali memasang.</div>
+      </div>
+      <label class="saklar">
+        <input type="checkbox" id="mod-fondasi-npc" checked>
+        <span class="rel"></span>
+      </label>
+    </div>
+    <div class="mod">
+      <div class="info">
+        <div class="nama">Kota Uji (baru) <span class="segera" id="label-kota-uji" hidden>MENUNGGU PATCH</span></div>
+        <div class="ket" id="ket-kota-uji">Kota jalan bebas: pusat, district utara dan barat, taman
+             kolam timur lewat pintu gudang alat. Bangunan barat laut pusat
+             bisa dimasuki: interior kedai + NPC kota pertama Sari yang
+             bisa diajak ngobrol. Bangunan lain masih dummy.</div>
+      </div>
+      <label class="saklar">
+        <input type="checkbox" id="mod-kota-uji" checked>
+        <span class="rel"></span>
+      </label>
+    </div>
+    <div class="mod">
+      <div class="info">
+        <div class="nama">Fitur Nikah <span class="segera">SEGERA</span></div>
+        <div class="ket">Masih dalam pengerjaan, belum bisa dinyalakan.</div>
+      </div>
+      <label class="saklar">
+        <input type="checkbox" disabled>
+        <span class="rel"></span>
+      </label>
+    </div>
+  </section>
+
+  <section class="kartu">
+    <h2><span class="langkah">3</span>Terapkan &amp; unduh</h2>
+    <button id="terapkan" disabled>Terapkan &amp; Download ROM Mod</button>
+    <div id="status-hasil"></div>
+    <p class="catatan">Hasilnya file .gbc baru, buka di emulator GBC favoritmu.
+       ROM aslimu tidak berubah. Kalau mau save lama nyambung, nama file .sav harus sama
+       persis dengan nama ROM hasil mod (mis. <i>Harvest-Moon-GBC-Mod.sav</i> di samping
+       <i>Harvest-Moon-GBC-Mod.gbc</i>).</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/* ---------- Data mod: patch IPS tertanam (patch boleh dibagikan, ROM tidak) ----------
+   Isi base64 di bawah disuntikkan oleh tools/embed_launcher.py dari file IPS.
+   Kosong = patch belum tertanam, toggle mod itu otomatis dimatikan. */
+const PATCH_HUD_STAMINA_BASE64 = `__PATCH_HUD_STAMINA_BASE64__`;
+const PATCH_TEKS_INDONESIA_BASE64 = `__PATCH_TEKS_INDONESIA_BASE64__`;
+const PATCH_FONDASI_NPC_BASE64 = `__PATCH_FONDASI_NPC_BASE64__`;
+const PATCH_KOTA_UJI_BASE64 = `__PATCH_KOTA_UJI_BASE64__`;
+
+/* ROM yang cocok untuk patch ini: Harvest Moon GB (USA, SGB Enhanced, GB Compatible) */
+const ROM_YANG_COCOK = {
+  judul: "HARVEST-MOON GB",
+  ukuranByte: 1048576,
+  md5: "498c0a50a5e5cde16127617a97ad6162",
+};
+const NAMA_HASIL = "Harvest-Moon-GBC-Mod.gbc";
+
+/* ---------- Utilitas ---------- */
+function base64KeByte(base64) {
+  const biner = atob(base64.replace(/\s/g, ""));
+  const byte = new Uint8Array(biner.length);
+  for (let i = 0; i < biner.length; i++) byte[i] = biner.charCodeAt(i);
+  return byte;
+}
+
+function byteKeBase64(byte) {
+  let biner = "";
+  const ukuranPotong = 32768;
+  for (let i = 0; i < byte.length; i += ukuranPotong) {
+    biner += String.fromCharCode(...byte.subarray(i, i + ukuranPotong));
+  }
+  return btoa(biner);
+}
+
+function patchHudStaminaTersedia() {
+  return PATCH_HUD_STAMINA_BASE64.replace(/\s/g, "").length > 0;
+}
+
+function patchTeksIndonesiaTersedia() {
+  return PATCH_TEKS_INDONESIA_BASE64.replace(/\s/g, "").length > 0;
+}
+
+function patchFondasiNpcTersedia() {
+  return PATCH_FONDASI_NPC_BASE64.replace(/\s/g, "").length > 0;
+}
+
+function patchKotaUjiTersedia() {
+  return PATCH_KOTA_UJI_BASE64.replace(/\s/g, "").length > 0;
+}
+
+/* Terapkan patch IPS ke salinan ROM, kembalikan Uint8Array hasil. */
+function terapkanPatchIps(romAsli, patch) {
+  const kepala = String.fromCharCode(...patch.subarray(0, 5));
+  if (kepala !== "PATCH") throw new Error("File patch bukan IPS yang valid.");
+
+  let hasil = new Uint8Array(romAsli); // salinan, ROM asli tidak diubah
+  let posisi = 5;
+
+  while (posisi < patch.length) {
+    const penanda = String.fromCharCode(...patch.subarray(posisi, posisi + 3));
+    if (penanda === "EOF") {
+      posisi += 3;
+      break;
+    }
+    const offset = (patch[posisi] << 16) | (patch[posisi + 1] << 8) | patch[posisi + 2];
+    const ukuran = (patch[posisi + 3] << 8) | patch[posisi + 4];
+    posisi += 5;
+
+    if (ukuran === 0) {
+      // Catatan RLE: satu byte diulang sebanyak jumlahnya.
+      const jumlah = (patch[posisi] << 8) | patch[posisi + 1];
+      const nilai = patch[posisi + 2];
+      posisi += 3;
+      hasil = pastikanMuat(hasil, offset + jumlah);
+      hasil.fill(nilai, offset, offset + jumlah);
+    } else {
+      hasil = pastikanMuat(hasil, offset + ukuran);
+      hasil.set(patch.subarray(posisi, posisi + ukuran), offset);
+      posisi += ukuran;
+    }
+  }
+
+  // Tiga byte sesudah EOF (bila ada) adalah ukuran akhir yang diminta patch.
+  if (posisi + 3 <= patch.length) {
+    const ukuranAkhir = (patch[posisi] << 16) | (patch[posisi + 1] << 8) | patch[posisi + 2];
+    if (ukuranAkhir > 0) hasil = hasil.slice(0, ukuranAkhir);
+  }
+  return hasil;
+}
+
+function pastikanMuat(buffer, ukuranPerlu) {
+  if (buffer.length >= ukuranPerlu) return buffer;
+  const baru = new Uint8Array(ukuranPerlu);
+  baru.set(buffer);
+  return baru;
+}
+
+/* Global checksum Game Boy ada di 0x014E-0x014F: jumlah semua byte ROM
+   selain dua byte checksum itu sendiri. IPS-IPS mod hanya tumpang tindih
+   di checksum ini dan di hook/dispatcher bersama yang isinya identik
+   (HUD + NPC), jadi sesudah menerapkan patch terpilih checksum harus
+   dihitung ulang. Untuk satu patch hasilnya sama persis dengan checksum
+   di dalam IPS-nya; untuk gabungan, checksum akhir jadi benar dan sama
+   urutan apa pun patch diterapkan. */
+function hitungUlangChecksumGlobal(byte) {
+  const hasil = new Uint8Array(byte);
+  if (hasil.length <= 0x014f) return hasil;
+  let total = 0;
+  for (let i = 0; i < hasil.length; i++) {
+    if (i !== 0x014e && i !== 0x014f) total = (total + hasil[i]) & 0xffff;
+  }
+  hasil[0x014e] = (total >> 8) & 0xff;
+  hasil[0x014f] = total & 0xff;
+  return hasil;
+}
+
+/* Terapkan mod yang dipilih (HUD, teks, fondasi NPC+hati, kota uji),
+   lalu perbaiki checksum. */
+function terapkanModTerpilih(romAsli, hudAktif, teksAktif, npcAktif, kotaAktif) {
+  let hasil = romAsli;
+  if (hudAktif) {
+    hasil = terapkanPatchIps(hasil, base64KeByte(PATCH_HUD_STAMINA_BASE64));
+  }
+  if (teksAktif) {
+    hasil = terapkanPatchIps(hasil, base64KeByte(PATCH_TEKS_INDONESIA_BASE64));
+  }
+  if (npcAktif) {
+    hasil = terapkanPatchIps(hasil, base64KeByte(PATCH_FONDASI_NPC_BASE64));
+  }
+  if (kotaAktif) {
+    hasil = terapkanPatchIps(hasil, base64KeByte(PATCH_KOTA_UJI_BASE64));
+  }
+  return hitungUlangChecksumGlobal(hasil);
+}
+
+/* ---------- MD5 (implementasi ringkas, untuk verifikasi ROM) ---------- */
+function md5Hex(byte) {
+  const geser = [
+    7,12,17,22, 7,12,17,22, 7,12,17,22, 7,12,17,22,
+    5,9,14,20, 5,9,14,20, 5,9,14,20, 5,9,14,20,
+    4,11,16,23, 4,11,16,23, 4,11,16,23, 4,11,16,23,
+    6,10,15,21, 6,10,15,21, 6,10,15,21, 6,10,15,21,
+  ];
+  const konstanta = [];
+  for (let i = 0; i < 64; i++) {
+    konstanta[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+  }
+
+  // Padding: tambah 0x80, nol, lalu panjang asli 64-bit di akhir.
+  const panjangAsli = byte.length;
+  const panjangTotal = (((panjangAsli + 8) >> 6) + 1) << 6;
+  const pesan = new Uint8Array(panjangTotal);
+  pesan.set(byte);
+  pesan[panjangAsli] = 0x80;
+  const bitRendah = (panjangAsli << 3) >>> 0;
+  const bitTinggi = Math.floor(panjangAsli / 536870912) >>> 0;
+  tulis32LE(pesan, panjangTotal - 8, bitRendah);
+  tulis32LE(pesan, panjangTotal - 4, bitTinggi);
+
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  const kata = new Uint32Array(16);
+
+  for (let blok = 0; blok < panjangTotal; blok += 64) {
+    for (let i = 0; i < 16; i++) kata[i] = baca32LE(pesan, blok + i * 4);
+    let a = a0, b = b0, c = c0, d = d0;
+    for (let i = 0; i < 64; i++) {
+      let f, g;
+      if (i < 16)      { f = (b & c) | (~b & d);          g = i; }
+      else if (i < 32) { f = (d & b) | (~d & c);          g = (5 * i + 1) % 16; }
+      else if (i < 48) { f = b ^ c ^ d;                   g = (3 * i + 5) % 16; }
+      else             { f = c ^ (b | ~d);                g = (7 * i) % 16; }
+      f = (f + a + konstanta[i] + kata[g]) >>> 0;
+      a = d; d = c; c = b;
+      const putar = ((f << geser[i]) | (f >>> (32 - geser[i]))) >>> 0;
+      b = (b + putar) >>> 0;
+    }
+    a0 = (a0 + a) >>> 0; b0 = (b0 + b) >>> 0;
+    c0 = (c0 + c) >>> 0; d0 = (d0 + d) >>> 0;
+  }
+
+  return [a0, b0, c0, d0].map((nilai) => {
+    let hex = "";
+    for (let i = 0; i < 4; i++) {
+      hex += ((nilai >>> (i * 8)) & 0xff).toString(16).padStart(2, "0");
+    }
+    return hex;
+  }).join("");
+}
+
+function baca32LE(byte, offset) {
+  return (byte[offset] | (byte[offset + 1] << 8) |
+          (byte[offset + 2] << 16) | (byte[offset + 3] << 24)) >>> 0;
+}
+function tulis32LE(byte, offset, nilai) {
+  byte[offset] = nilai & 0xff;
+  byte[offset + 1] = (nilai >>> 8) & 0xff;
+  byte[offset + 2] = (nilai >>> 16) & 0xff;
+  byte[offset + 3] = (nilai >>> 24) & 0xff;
+}
+
+/* Judul ROM ada di header Game Boy 0x134-0x142 (byte 0x143 adalah flag CGB). */
+function bacaJudulRom(byte) {
+  if (byte.length < 0x143) return "";
+  return String.fromCharCode(...byte.subarray(0x134, 0x143))
+    .replace(/[^\x20-\x7e]/g, "").trim();
+}
+
+function lolosHtml(teks) {
+  return String(teks).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---------- Antarmuka ---------- */
+let romTerpilih = null; // Uint8Array ROM milik pengguna
+
+function perbaruiTombol() {
+  const adaModAktif = document.getElementById("mod-hud-stamina").checked ||
+    document.getElementById("mod-teks-indonesia").checked ||
+    document.getElementById("mod-fondasi-npc").checked ||
+    document.getElementById("mod-kota-uji").checked;
+  document.getElementById("terapkan").disabled = !(romTerpilih && adaModAktif);
+}
+
+function periksaRom(namaBerkas, byte) {
+  const status = document.getElementById("status-rom");
+  const judul = bacaJudulRom(byte);
+  const md5 = md5Hex(byte);
+  const namaAman = lolosHtml(namaBerkas);
+
+  if (byte.length !== ROM_YANG_COCOK.ukuranByte || judul !== ROM_YANG_COCOK.judul) {
+    romTerpilih = null;
+    status.innerHTML =
+      `<span class="salah">❌ Ini bukan ROM yang cocok.</span><br>` +
+      `Berkas: ${namaAman}<br>Judul: ${lolosHtml(judul) || "-"} · ` +
+      `Ukuran: ${byte.length.toLocaleString("id-ID")} byte<br>` +
+      `Yang dibutuhkan: Harvest Moon GB versi USA (judul HARVEST-MOON GB, 1.048.576 byte).`;
+    return;
+  }
+
+  romTerpilih = byte;
+  if (md5 === ROM_YANG_COCOK.md5) {
+    status.innerHTML =
+      `<span class="ok">✅ ROM cocok persis.</span><br>` +
+      `${namaAman}<br>Judul: ${lolosHtml(judul)} · ` +
+      `Ukuran: ${byte.length.toLocaleString("id-ID")} byte · MD5: ${md5}`;
+  } else {
+    status.innerHTML =
+      `<span class="peringatan">⚠️ Judul dan ukuran cocok, tapi MD5 beda dari ROM acuan.</span><br>` +
+      `${namaAman}<br>MD5 berkasmu: ${md5}<br>MD5 acuan: ${ROM_YANG_COCOK.md5}<br>` +
+      `Patch tetap bisa diterapkan, tapi hasilnya belum tentu benar. ` +
+      `Cadangkan ROM aslimu dulu.`;
+  }
+}
+
+function unduhRomMod() {
+  const status = document.getElementById("status-hasil");
+  try {
+    const hasil = terapkanModTerpilih(
+      romTerpilih,
+      document.getElementById("mod-hud-stamina").checked,
+      document.getElementById("mod-teks-indonesia").checked,
+      document.getElementById("mod-fondasi-npc").checked,
+      document.getElementById("mod-kota-uji").checked);
+    const md5Hasil = md5Hex(hasil);
+
+    if (typeof window !== "undefined" && window.AndroidLauncher &&
+        typeof window.AndroidLauncher.simpanRomMod === "function") {
+      // Di dalam APK: serahkan ke Android untuk memilih lokasi simpan (SAF).
+      status.innerHTML = "Pilih lokasi simpan ROM mod-nya…";
+      window.AndroidLauncher.simpanRomMod(byteKeBase64(hasil), NAMA_HASIL);
+      return;
+    }
+
+    const blob = new Blob([hasil], { type: "application/octet-stream" });
+    const tautan = document.createElement("a");
+    tautan.href = URL.createObjectURL(blob);
+    tautan.download = NAMA_HASIL;
+    tautan.click();
+    URL.revokeObjectURL(tautan.href);
+    status.innerHTML =
+      `<span class="ok">✅ Beres! ROM mod terunduh.</span><br>` +
+      `MD5 hasil: ${md5Hasil}<br>` +
+      `Buka file-nya di emulator GBC favoritmu.`;
+  } catch (galat) {
+    status.innerHTML = `<span class="salah">❌ Gagal: ${lolosHtml(galat.message)}</span>`;
+  }
+}
+
+function nonaktifkanToggle(idSaklar, idLabel, idKet, pesan) {
+  const saklar = document.getElementById(idSaklar);
+  saklar.checked = false;
+  saklar.disabled = true;
+  document.getElementById(idLabel).hidden = false;
+  document.getElementById(idKet).textContent = pesan;
+}
+
+if (typeof document !== "undefined") {
+  if (!patchHudStaminaTersedia()) {
+    nonaktifkanToggle("mod-hud-stamina", "label-hud-stamina", "ket-hud-stamina",
+      "Patch HUD Stamina belum tertanam di launcher versi ini, jadi belum bisa dinyalakan.");
+  }
+  if (!patchTeksIndonesiaTersedia()) {
+    nonaktifkanToggle("mod-teks-indonesia", "label-teks-indonesia",
+      "ket-teks-indonesia",
+      "Patch Teks Bahasa Indonesia belum tertanam di launcher versi ini, jadi belum bisa dinyalakan.");
+  }
+  document.getElementById("berkas-rom").addEventListener("change", async (peristiwa) => {
+    const berkas = peristiwa.target.files[0];
+    if (!berkas) return;
+    const byte = new Uint8Array(await berkas.arrayBuffer());
+    periksaRom(berkas.name, byte);
+    perbaruiTombol();
+  });
+  document.getElementById("mod-hud-stamina")
+    .addEventListener("change", perbaruiTombol);
+  document.getElementById("mod-teks-indonesia")
+    .addEventListener("change", perbaruiTombol);
+  if (!patchFondasiNpcTersedia()) {
+    nonaktifkanToggle("mod-fondasi-npc", "label-fondasi-npc",
+      "ket-fondasi-npc",
+      "Patch Fondasi NPC + Hati belum tertanam di launcher versi ini, jadi belum bisa dinyalakan.");
+  }
+  document.getElementById("mod-fondasi-npc")
+    .addEventListener("change", perbaruiTombol);
+  if (!patchKotaUjiTersedia()) {
+    nonaktifkanToggle("mod-kota-uji", "label-kota-uji", "ket-kota-uji",
+      "Patch Kota Uji belum tertanam di launcher versi ini, jadi belum bisa dinyalakan.");
+  }
+  document.getElementById("mod-kota-uji")
+    .addEventListener("change", perbaruiTombol);
+  document.getElementById("terapkan").addEventListener("click", unduhRomMod);
+}
+</script>
+</body>
+</html>
