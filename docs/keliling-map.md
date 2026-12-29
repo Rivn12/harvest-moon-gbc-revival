@@ -502,3 +502,37 @@ asli mengunci spawn pusat), warp landing semua pintu,
 collision, dialog spam, plaza bertiga, interior pagi,
 dialog level farm gabungan, tidur/save/reboot. Detail:
 `LAPORAN-TAHAP6.md`.
+
+## Perbaikan bug + kota rumah aset asli (29 Des 2026)
+
+- **NPC rumah jalan samping nempel tembok**: tiga sebab.
+  Target malam pasangan lama (72,72) di dalam lemari dan
+  rute menyamping dulu di y88 sepanjang perapian; byte arah
+  menoleh tertimpa `pop bc` (arah jadi 104/72, bukan 0-15);
+  offset tile set samping `set*128` meluber 8-bit sehingga
+  sprite depan tampil saat jalan samping (juga NPC farm).
+  Perbaikan: target lantai bebas, jalan samping hanya jalur
+  tengah y104-120, sanitasi arah/posisi basi, byte tinggi
+  offset `set>>1`. Pasangan/anak tetap jalan 4 arah.
+- **Dialog Sari/Raka mati**: far-call `KotaLebihDekat6`
+  masih bank 31 padahal kode pindah bank 10 integrasi
+  tahap 7. Diperbaiki ke bank 10; scan pesaing kini juga
+  menolak entri hadir basi beda mode (`HADIR_MODE`).
+- **Overlap WRAM**: temp append tahap 6 memakai
+  `$CEF7-$CEFA` = state NPC farm; dipindah ke temp kota
+  transient `$CFC6-$CFC9`. Temp baris append keluarga
+  dipisah dari penghitung refresh tile (`$CFDE`).
+- **NPC farm sesudah nikah** berhenti total di jadwal,
+  gerak, dan dialog (gate blok keluarga `$BA80/$BA81`),
+  bukan hanya gambarnya disembunyikan.
+- **Rute interior** Bimo/Beni/Nadia digeser menghindari
+  meja/altar; kotak dialog rumah dipersempit; bayi diam
+  dekat perapian (72,96), tidak menghalangi jalur kasur.
+- **Desain kota rumah aset asli**: bangunan district
+  8/10/11 memakai tile rumah farm asli (atap merah
+  AB/AC/AD/BC, jendela 7C/4C/4D, pintu kayu 69/6A/6B/7B,
+  dinding B5/B6/B9/7D) + palet atap/dinding farm, ditanam
+  runtime 8 byte/frame ke slot bangunan lama dengan
+  verifikasi tanda. Interior mode 12 memuat tile aslinya
+  sendiri dan palet kota dipulihkan, jadi rak/meja tidak
+  berubah. Kios jadi rumah kecil atap merah.

@@ -189,7 +189,7 @@ def buat_tilemap(layout, sederhana=False, attr_sederhana=False):
     def set_tile(tx, ty, t):
         if 0 <= tx < 32 and 0 <= ty < 32:
             tm[ty * 32 + tx] = t
-            if 0x62 <= t <= 0x77:
+            if 0x62 <= t <= 0x65:
                 attr[ty * 32 + tx] = 2
             elif not (sederhana or attr_sederhana) and t in (0x02, 0x03, 0x14, 0x15,
                                          0xE6, 0xE7, 0xF6, 0xF7,
@@ -203,17 +203,14 @@ def buat_tilemap(layout, sederhana=False, attr_sederhana=False):
             for dx, t in enumerate(baris):
                 set_tile(tx + dx, ty + dy, t)
 
-    if sederhana:
-        bangunan = [[0x62, 0x63, 0x63, 0x63, 0x63, 0x65],
-                    [0x72, 0x73, 0x73, 0x73, 0x73, 0x75],
-                    [0xE8, 0xE9, 0xE9, 0xE9, 0xE9, 0xE9],
-                    [0xF8, 0xF9, 0xF9, 0xF9, 0xF9, 0xF9]]
-    else:
-        bangunan = [[0x62, 0x63, 0x64, 0x63, 0x64, 0x65],
-                    [0x72, 0x73, 0x74, 0x73, 0x74, 0x75],
-                    [0xE8, 0xE9, 0xEA, 0xEB, 0xE8, 0xE9],
-                    [0xF8, 0xF9, 0xFA, 0xFB, 0xF8, 0xF9]]
-    kios = [[0x62, 0x65], [0xF8, 0xFB]]
+    # Bentuk rumah farm asli: atap merah 62-65, jendela +
+    # pintu kayu 72-75/E8-E9, dinding EA-EB, pintu bawah
+    # F8-F9 (tile ditanam runtime, asm tile_rumah_kota.inc).
+    bangunan = [[0x62, 0x63, 0x63, 0x63, 0x63, 0x64],
+                [0x65, 0x65, 0x65, 0x65, 0x65, 0x65],
+                [0x72, 0x73, 0x74, 0x75, 0xE8, 0xE9],
+                [0xEA, 0xEB, 0xF8, 0xF9, 0xEB, 0xFA]]
+    kios = [[0x62, 0x64], [0xEA, 0xFA]]
     pohon = [[0xE6, 0xE7], [0xF6, 0xF7], [0xBB, 0xBC]]
     baris_total = len(layout)
 
@@ -272,7 +269,7 @@ def buat_tilemap(layout, sederhana=False, attr_sederhana=False):
     for gy, baris in enumerate(layout):
         for gx, sel in enumerate(baris):
             if sel == "I":
-                blok(gx * 2, gy * 2, [[0xEA, 0xEB], [0xFA, 0xFB]])
+                blok(gx * 2, gy * 2, [[0x74, 0x75], [0xF8, 0xF9]])
     if sederhana:
         # Area tilemap tak terpakai diisi tile pagar berulang
         # supaya stream muat slot 179 byte.
@@ -436,7 +433,7 @@ def main():
             (offset(14, 0x6761), offset(14, 0x6769)),
             (offset(14, 0x676E), offset(14, 0x6771)),
             # Area soil mati: spawn/pintu/interior/entity kota.
-            (offset(14, 0x67F8), offset(14, 0x7EB8)),
+            (offset(14, 0x67F8), 15 * 0x4000),
             (offset(46, 0x44C3), offset(46, 0x44C6)),
             (offset(46, 0x511F), offset(46, 0x5122)),
             (offset(46, 0x5158), offset(46, 0x515B)),
@@ -446,7 +443,7 @@ def main():
             (offset(46, 0x6210), offset(46, 0x6213)),
             (offset(46, 0x66FC), offset(46, 0x6704)),
             (offset(46, 0x6709), offset(46, 0x670C)),
-            (offset(46, 0x6793), offset(46, 0x7E53)),
+            (offset(46, 0x6793), offset(46, 0x8000)),
             # Lapisan tahap 6 + perbaikan shipping.
             (0x00F4, 0x00F5),
             (0x3421 + 91 * 3, 0x3421 + 94 * 3),

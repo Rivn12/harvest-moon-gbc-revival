@@ -243,6 +243,24 @@ AktifkanSram:
     ld [$4000], a           ; SRAM bank 0
     ret
 
+; Carry = sudah nikah (blok keluarga mod nikah $BA80-$BA81):
+; NPC farm tinggal di rumah, jadi jadwal/dialog/gerak farm
+; berhenti total, bukan hanya gambarnya disembunyikan.
+; Tanpa mod nikah magic tidak cocok -> NPC farm normal.
+CekNikahFarm:
+    call AktifkanSram
+    ld a, [$BA81]
+    cp $4E
+    jr nz, .belum
+    ld a, [$BA80]
+    cp 1
+    jr nz, .belum
+    scf
+    ret
+.belum:
+    or a
+    ret
+
 ; Inisialisasi blok hati bila magic belum ada (save baru / save
 ; lama sebelum mod hati: wilayah ini 0 dari game asli), jepit
 ; poin ke 0..100, lalu hitung ulang level. Jalan tiap frame di
@@ -353,6 +371,14 @@ CekEventHati:
 ; kaki ke pos jadwal, pulang jalan ke pintu rumah.
 ; Hasil JADWAL_SESI 0 pagi, 1 siang, 2 Minggu, 3 pulang.
 HitungJadwalNpc:
+    call CekNikahFarm
+    jr nc, .jadwal_ok
+    ld a, 3
+    ld [JADWAL_SESI], a     ; pulang: tidak ada di farm
+    xor a
+    ld [NPC_ADA_SESI], a
+    ret
+.jadwal_ok:
     ld a, [JAM_SRAM]
     cp 6
     jr c, .pulang
@@ -447,6 +473,8 @@ CekHariBaru:
 ; aktif. A = ngobrol, B tanpa arah ditahan = beri hadiah benih
 ; (B + arah tetap lari seperti biasa, tidak memicu hadiah).
 CekDialogNpc:
+    call CekNikahFarm
+    ret c
     ld a, [DIALOG_ID]
     cp $FF
     ret nz
@@ -1034,9 +1062,11 @@ SalinChunkJalanFarm:
     add a, a
     add a, a
     add a, a
-    add a, a               ; set * 128 (byte rendah 0)
+    add a, a               ; set * 128 byte rendah
     ld l, a
-    ld h, 0
+    ld a, b
+    srl a                  ; set 2 -> byte tinggi 1
+    ld h, a                ; (tanpa ini samping = depan)
     ld a, c
     add a, a
     add a, a

@@ -195,10 +195,10 @@ def tes_keluarga():
     pb.memory[T.JAM] = 13
     for _ in range(80):
         T.tick(pb, 30)
-        if sesi()[3:5] == (104, 128):
+        if sesi()[3:5] == (96, 120):
             break
     print(f"keluarga siang sesi={sesi()}")
-    assert sesi()[3:5] == (104, 128), sesi()
+    assert sesi()[3:5] == (96, 120), sesi()
     pb.memory[0xB881] = 8          # menit: target anak berganti
     for _ in range(80):
         T.tick(pb, 30)

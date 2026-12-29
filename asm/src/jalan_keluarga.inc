@@ -10,9 +10,16 @@
 ; +10 set, +11 muat, +12 arah<<2|fase pasangan;
 ; +13 set, +14 muat, +15 arah<<2|fase anak.
 ; Target pasangan menurut slot waktu (+9): pagi perapian
-; (104,88), siang tengah (104,128, bukan kolom pintu), malam kasur (72,72).
-; Anak bayi diam (104,112); anak besar berkeliaran empat
+; (104,96), siang tengah (96,120, bukan kolom pintu),
+; malam samping kasur (80,104, di lantai bebas, bukan
+; nempel lemari/tembok utara).
+; Anak bayi diam (72,96) dekat perapian; anak besar berkeliaran empat
 ; titik berganti tiap 16 menit game.
+; Jalan menyamping hanya di jalur tengah ruangan
+; (y 104-120): dari pos utara/selatan NPC turun/naik
+; dulu ke y=112, baru menyamping, lalu ke target.
+; Ini mencegah jalan samping nempel tembok/perapian
+; (y=88) atau nempel pintu/dapur (y=128).
 
 DEF SESI_KEL_JK EQU $CFE0
 
@@ -35,6 +42,16 @@ MACRO GerakSatuRumah
     ld [SESI_KEL_JK + \2 + 1], a
     jp \3
 .sudah_init\@:
+    ; Helper bank 51: bersihkan arah/fase rusak, validasi
+    ; posisi di dalam ruangan (B=1 -> spawn ulang), dan
+    ; waypoint tengah ruangan untuk jalan menyamping.
+    ld b, \1
+    ld hl, $7F14
+    ld a, 51
+    call $217F
+    ld a, b
+    or a
+    jp nz, .spawn\@
     push de
     ld b, \1
     ld hl, $7F11
@@ -151,9 +168,9 @@ ENDM
 SECTION "nikah_gerak_pasangan", ROMX[$7EEC], BANK[7]
     jp GerakPasanganRumah
 TabelTargetPasangan:
-    db 104, 88
-    db 104, 128
-    db 72, 72
+    db 104, 96
+    db 96, 120
+    db 80, 104
 GerakPasanganRumah:
     ld a, [SESI_KEL_JK + 9]
     cp 3
@@ -176,15 +193,15 @@ SECTION "nikah_gerak_anak", ROMX[$7EC2], BANK[52]
 TabelTargetAnak:
     db 72, 112
     db 104, 112
-    db 104, 88
-    db 72, 88
+    db 104, 96
+    db 80, 96
 GerakAnakRumah:
-    ; Anak besar berkeliaran; bayi diam di tengah.
+    ; Anak besar berkeliaran; bayi diam dekat perapian.
     ld a, [$BA88]           ; KEL_ANAK 1 bayi, 2 besar
     cp 2
     jr z, .besar
-    ld d, 104
-    ld e, 112
+    ld d, 72
+    ld e, 96
     jr .gerak
 .besar:
     ld a, [$B881]           ; menit SRAM 0-14
@@ -270,8 +287,10 @@ MenolehPemainRumah16:
 .simpan:
     add a, a
     add a, a
+    pop bc                  ; B = offset x (C lama dibuang;
+                            ; arah di A, jangan simpan di C
+                            ; sebelum pop, ketimpa x NPC)
     ld c, a
-    pop bc                  ; B = offset x
     ld hl, SESI_KEL_JK + 9
     ld a, b
     rst $38                 ; hl = arah/fase (x+9)
@@ -400,4 +419,60 @@ DorongPemainRumah51:
 .kanan:
     ld hl, $C606
     inc [hl]
+    ret
+
+SECTION "nikah_waypoint_rumah", ROMX[$7F14], BANK[51]
+    jp WaypointRumah51
+; B = offset x NPC (3 pasangan, 6 anak), D/E target asli.
+; Keluar: D/E target efektif, B=1 bila posisi rusak dan
+; NPC harus spawn ulang di target asli.
+; - Arah/fase hanya 0-15; nilai rusak direset depan.
+; - Posisi di luar ruangan dianggap state sisa rusak.
+; - Menyamping hanya di jalur tengah y 104-120; di luar
+;   itu target sementara (x sekarang, 112) supaya NPC
+;   turun/naik dulu, tidak jalan samping nempel tembok
+;   utara/perapian atau pintu/dapur selatan.
+WaypointRumah51:
+    push de
+    ld hl, SESI_KEL_JK + 9
+    ld a, b
+    rst $38                 ; hl = arah/fase (x+9)
+    ld a, [hl]
+    cp 16
+    jr c, .arah_ok
+    xor a
+    ld [hl], a
+.arah_ok:
+    ld hl, SESI_KEL_JK
+    ld a, b
+    rst $38
+    ld a, [hl+]
+    ld c, a                 ; x NPC
+    cp 48
+    jr c, .rusak
+    cp 137
+    jr nc, .rusak
+    ld a, [hl]
+    cp 64
+    jr c, .rusak
+    cp 145
+    jr nc, .rusak
+    pop de
+    ld a, c
+    cp d
+    jr z, .bebas
+    ld a, [hl]              ; y NPC
+    cp 104
+    jr c, .ke_tengah
+    cp 121
+    jr c, .bebas
+.ke_tengah:
+    ld d, c
+    ld e, 112
+.bebas:
+    ld b, 0
+    ret
+.rusak:
+    pop de
+    ld b, 1
     ret

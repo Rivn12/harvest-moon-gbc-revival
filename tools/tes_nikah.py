@@ -226,7 +226,7 @@ def tes_utama():
     masuk_rumah(pb)
     print(f"sesi rumah pagi {sesi(pb)} pasangan={len(pasangan_cgb(pb))} "
           f"hati={len(hati_cgb(pb))} pemain={len(pemain(pb))}")
-    assert sesi(pb)[2:5] == (1, 104, 88), sesi(pb)
+    assert sesi(pb)[2:5] == (1, 104, 96), sesi(pb)
     assert len(pasangan_cgb(pb)) == 6 and len(hati_cgb(pb)) == 1
     assert len(pemain(pb)) == 6
     shot(pb, "Screenshot-HMGBC-Nikah-4-Rumah-Pagi.png")
@@ -250,10 +250,10 @@ def tes_utama():
     pb.memory[T.JAM] = 13
     for _ in range(40):
         T.tick(pb, 30)
-        if sesi(pb)[2:5] == (1, 104, 128):
+        if sesi(pb)[2:5] == (1, 96, 120):
             break
     print(f"pasangan siang sesi={sesi(pb)} pemain={T.posisi(pb)}")
-    assert sesi(pb)[2:5] == (1, 104, 128), sesi(pb)
+    assert sesi(pb)[2:5] == (1, 96, 120), sesi(pb)
     dekat(pb, 88, 128, "solid pasangan siang")
     shot(pb, "Screenshot-HMGBC-Nikah-6-Rumah-Siang.png")
     buka_dialog(pb, "a", 105, 0, "ngobrol pasangan siang")
@@ -264,18 +264,18 @@ def tes_utama():
     pb.memory[T.JAM] = 20
     for _ in range(40):
         T.tick(pb, 30)
-        if sesi(pb)[2:5] == (1, 72, 72):
+        if sesi(pb)[2:5] == (1, 80, 104):
             break
-    assert sesi(pb)[2:5] == (1, 72, 72), sesi(pb)
+    assert sesi(pb)[2:5] == (1, 80, 104), sesi(pb)
     shot(pb, "Screenshot-HMGBC-Nikah-7-Rumah-Malam.png")
     # Tidur bersama aman: bangun hari berikut, status utuh.
     tidur(pb, "tidur bersama")
     assert keluarga(pb)[0] == 1 and keluarga(pb)[5] == 1, keluarga(pb)
     for _ in range(40):
         T.tick(pb, 30)
-        if sesi(pb)[2:5] == (1, 104, 88):
+        if sesi(pb)[2:5] == (1, 104, 96):
             break
-    assert sesi(pb)[2:5] == (1, 104, 88), sesi(pb)
+    assert sesi(pb)[2:5] == (1, 104, 96), sesi(pb)
     shot(pb, "Screenshot-HMGBC-Nikah-8-Pagi-Hari2.png")
     # Hari nikah ke-2: hamil + pengumuman saat ngobrol.
     tidur(pb, "tidur hari nikah 2")
@@ -288,14 +288,14 @@ def tes_utama():
     pb.memory[KEL + 7] = 2
     tidur(pb, "tidur kelahiran")
     assert keluarga(pb)[8] == 1 and keluarga(pb)[13] & 2, keluarga(pb)
-    dekat(pb, 88, 88, "dekat pasangan lahir")
+    dekat(pb, 104, 88, "dekat pasangan lahir")
     buka_dialog(pb, "a", 105, 5, "umumkan lahir",
                 "Screenshot-HMGBC-Nikah-10-Lahir.png")
     tutup_dialog(pb, "lahir")
-    assert sesi(pb)[5:8] == (1, 104, 112), sesi(pb)
+    assert sesi(pb)[5:8] == (1, 72, 96), sesi(pb)
     assert len(anak_cgb(pb)) == 4, anak_cgb(pb)
     shot(pb, "Screenshot-HMGBC-Nikah-11-Anak-Bayi.png")
-    dekat(pb, 88, 112, "dekat anak bayi")
+    dekat(pb, 72, 96, "dekat anak bayi")
     buka_dialog(pb, "a", 105, 6, "ngobrol anak bayi")
     tutup_dialog(pb, "anak bayi")
     # Anak besar umur 7 (seed umur 6 lalu tidur asli).

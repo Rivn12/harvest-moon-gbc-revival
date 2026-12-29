@@ -100,10 +100,10 @@ DEF JARAK6       EQU $CF1C
 DEF TEMP6_IDX    EQU $CF1D
 DEF TEMP6_ARAH   EQU $CF1E
 DEF TEMP6_SLOT   EQU $CF1F
-DEF TEMP6_FASE   EQU $CEF7
-DEF TEMP6_BUFFER EQU $CEF8
-DEF TEMP6_SET    EQU $CEF9
-DEF TEMP6_CERMIN EQU $CEFA
+DEF TEMP6_FASE   EQU $CFC6  ; temp kota transient, bukan state farm
+DEF TEMP6_BUFFER EQU $CFC7
+DEF TEMP6_SET    EQU $CFC8
+DEF TEMP6_CERMIN EQU $CFC9
 DEF HARGA_WORTEL EQU 200
 DEF ITEM_WORTEL  EQU $50
 
@@ -873,7 +873,7 @@ CekInteraksi6:
     bit 0, a
     jr z, .cek_hadiah
     ld hl, KotaLebihDekat6
-    ld a, 31
+    ld a, 10
     call $217F              ; hasil di $CF8E (far-call menimpa A)
     ld a, [DEKAT6]
     or a
@@ -1426,6 +1426,11 @@ KotaLebihDekat6:
     ld [JARAK6], a           ; jarak Sari/Raka
     xor a
     ld [DEKAT6], a
+    ld a, [$CFC2]            ; HADIR_MODE mesin kota
+    ld b, a
+    ld a, [MODE_GAME]
+    cp b
+    jp nz, .selesai          ; entri hadir basi area lain
     ; Byte jumlah hadir bisa ditimpa game sebelum VBlank kota
     ; membangunnya lagi; pindai 3 entri mentah yang valid.
     ld b, 3

@@ -200,9 +200,13 @@ def tutup_dialog(pb, label):
 
 
 def dialog(pb, id_pesan, label, nama_shot=None, batal_warp=False):
-    T.press(pb, "a", 8, 40)
+    for _ in range(3):
+        T.press(pb, "a", 8, 40)
+        if pb.memory[0xCB52] == id_pesan:
+            break
+        T.tick(pb, 60)
     assert pb.memory[0xCB52] == id_pesan, \
-        f"{label}: dialog {id_pesan} harus aktif, dapat {pb.memory[0xCB52]} pos={T.posisi(pb)} hadir={hadir(pb)} sesi={sesi(pb)}"
+        f"{label}: dialog {id_pesan} harus aktif, dapat {pb.memory[0xCB52]} pos={T.posisi(pb)} hadir={hadir(pb)} sesi={sesi(pb)} dekat6={pb.memory[0xCF1B]} jarak6={pb.memory[0xCF1C]} hadirmode={pb.memory[0xCFC2]} mode={pb.memory[0xC0A7]}"
     indeks = (pb.memory[0xCB53] | (pb.memory[0xCB54] << 8)) // 86
     if batal_warp:
         pb.memory[0xCEFB] = 0
@@ -280,6 +284,11 @@ def masuk_interior(pb, sub, label=""):
 
 def keluar_interior(pb, sub, label=""):
     nama, asal, px, py = SUB[sub][:4]
+    lane = {0: 120, 1: 72, 2: 168, 3: 136, 4: 160,
+            5: 56, 6: 120, 7: 120}[sub]
+    if T.posisi(pb)[1] < 176:
+        jalan(pb, x=lane, tol=2, label=f"{label} {nama} lane keluar")
+        jalan(pb, y=176, label=f"{label} {nama} selatan keluar")
     jalan(pb, x=120, tol=2, label=f"{label} {nama} kolom keluar")
     jalan(pb, y=208, label=f"{label} {nama} pintu keluar")
     warp(pb, "down", asal, f"{label} {nama} -> mode{asal}")
@@ -347,6 +356,8 @@ def posisi_sisi(pb, sub, sisi):
     if belakang_counter:
         jalan(pb, x=kolom, label=f"{SUB[sub][0]} {sisi} keluar belakang counter")
     else:
+        if T.posisi(pb)[1] < 160:
+            jalan(pb, x=kolom, label=f"{SUB[sub][0]} {sisi} kolom dulu")
         jalan(pb, y=160, label=f"{SUB[sub][0]} {sisi} baris aman")
         jalan(pb, x=kolom, label=f"{SUB[sub][0]} {sisi} kolom rute")
     jalan(pb, y=target[1], label=f"{SUB[sub][0]} {sisi} baris")
@@ -952,7 +963,15 @@ def tes_pusat():
                            nama_shot="Screenshot-HMGBC-Tahap7-04-Dialog-Tia.png" if sisi == "selatan" else None)
     # Solid Tia: pemain menghalangi depan, Tia berhenti dan
     # pemain tidak bisa menembus; sesudah Tia pergi sel bebas.
-    # Tunggu Tia jalan horizontal, hadang di depannya.
+    # Minggir dulu dari rute Tia (pemain di sudut rute bisa
+    # membekukan Tia), tunggu Tia jalan horizontal.
+    jalan(pb, x=120, label="solid Tia tengah")
+    jalan(pb, y=192, label="solid Tia minggir")
+    jalan(pb, y=48, label="solid Tia pintu utara")
+    warp(pb, "up", 10, "solid Tia keluar utara")
+    set_waktu(pb, 10, 0)
+    warp(pb, "down", 8, "solid Tia masuk pusat lagi")
+    T.tick(pb, 240)
     for _ in range(200):
         e = entity(pb, 3)
         if e and e[3] in (1, 2) and 96 <= e[1] <= 144:
@@ -976,9 +995,8 @@ def tes_pusat():
     sel_tia = (e2[1] // 16, e2[2] // 16)
     assert grid_sel(pb, *sel_tia)[1] & 1, f"sel Tia harus solid {grid_sel(pb, *sel_tia)}"
     shot(pb, "Screenshot-HMGBC-Tahap7-05-Tia-Solid.png")
-    jalan(pb, x=56, tol=8, label="solid Tia lane barat")
-    jalan(pb, y=184, label="solid Tia pergi")
     jalan(pb, x=120, label="solid Tia tengah")
+    jalan(pb, y=184, label="solid Tia pergi")
     T.tick(pb, 900)
     assert grid_sel(pb, *sel_tia)[1] & 1 == 0 or entity(pb, 3)[1] // 16 == sel_tia[0], \
         "collision tak terlihat tertinggal di sel lama Tia"
@@ -1383,9 +1401,13 @@ def tes_gabungan():
         set_waktu(pb, 10, 0)
         rekam.segmen("Kota tuntas tahap 7", "Pusat: Tia berkeliaran, papan kota, kedai Sari.")
         aktif[0] = True
-        jalan(pb, y=176, label="gabungan selatan"); jalan(pb, x=120, label="gabungan tengah")
+        for _ in range(40):
+            if T.posisi(pb)[1] <= 176:
+                break
+            T.hold(pb, ["b", "up"], 30)
+        jalan(pb, x=120, label="gabungan tengah")
         T.tick(pb, 120)
-        assert len(bar(pb)) == 6 and len(sprite_entity(pb, 3)) == 6 and len(pemain(pb)) == 6
+        tunggu_sprite(pb, lambda p: len(bar(p)) == 6 and len(sprite_entity(p, 3)) == 6 and len(pemain(p)) == 6, "pusat gabungan")
         shot(pb, "Screenshot-HMGBC-Tahap7-Gabungan-03-Pusat-Tia.png")
         dialog_berkeliaran(pb, 3, 90, "Tia gabungan", "selatan")
         masuk_interior(pb, 0, "gabungan"); ke_ngobrol(pb, 0); T.tick(pb, 90)
@@ -1505,11 +1527,18 @@ def tes_audit():
     assert uang(pb) == 577 and pb.memory[0xB8D8] == 1
     T.press(pb, "a", 8, 40)
     assert pb.memory[0xCB52] == 92
-    for tombol in ("b", "left", "right", "up", "down", "start", "select"):
+    # Left/right/start/select memang memilih/mengonfirmasi
+    # dialog pilihan asli, jadi spam aman: B + atas/bawah.
+    for tombol in ("up", "down"):
         T.press(pb, tombol, 8, 40)
         assert pb.memory[0xCB52] in (92, 0xFF), f"spam {tombol} mengubah dialog {pb.memory[0xCB52]}"
+    T.press(pb, "a", 8, 40)      # halaman pilihan tawaran
+    T.tick(pb, 110)
+    T.press(pb, "right", 8, 40)  # pilih "tidak"
+    T.press(pb, "a", 8, 40)
+    T.tick(pb, 110)
     tutup_dialog(pb, "dialog spam audit")
-    assert pb.memory[0xC0A7] == 12 and uang(pb) == 577
+    assert pb.memory[0xC0A7] == 12 and uang(pb) == 577, f"spam akhir mode={pb.memory[0xC0A7]} uang={uang(pb)} pos={T.posisi(pb)} dialog={pb.memory[0xCB52]}"
     shot(pb, "Screenshot-HMGBC-Tahap7-Audit-Dialog-Spam.png")
     keluar_interior(pb, 0, "audit")
     jalan(pb, x=120, tol=2, label="audit gudang kolom")

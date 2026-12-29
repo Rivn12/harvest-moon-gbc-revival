@@ -230,6 +230,7 @@ IZIN = [
     (offset(61, 0x7DE3), 62 * 0x4000, "sprite jalan pasangan bank 61"),
     (offset(37, 0x7E5B), 38 * 0x4000, "sprite jalan anak bank 37"),
     (offset(31, 0x7D91), 32 * 0x4000, "interaksi rumah bank 31"),
+    (offset(51, 0x7F14), 52 * 0x4000, "waypoint rumah bank 51"),
     (0x014E, 0x0150, "global checksum"),
 ]
 

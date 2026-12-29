@@ -137,6 +137,7 @@ DEF TEMP_WAKTU   EQU $CFD8
 DEF TEMP_MINGGU  EQU $CFD9
 DEF TEMP_JADWAL  EQU $CFDA   ; pointer entri jadwal 16-bit
 DEF SOLID_MODE   EQU $CFDC
+DEF LANGKAH_RUMAH EQU $CFDF  ; 0-31 paruh tile, 32 palet, 33 beres
 
 INCLUDE "mod_bersama.inc"
 SECTION "kota_flag", ROM0[$00F3]
@@ -1669,11 +1670,11 @@ ProgDimasPulang:
 ProgBimoDatang:
     db 0, 2, 3, 0
     db 8, 120, 208, 1, 8, 120, 176, 0, 8, 168, 176, 8
-    db 12, 120, 208, 1, 12, 120, 72, 4, $FF
+    db 12, 104, 208, 1, 12, 104, 72, 0, 12, 120, 72, 4, $FF
 ProgBimoPulang:
     db 1, 0, 0, 0
-    db 12, 120, 208, 8, 8, 168, 176, 1, 8, 120, 176, 0
-    db 8, 120, 208, 2, $FF
+    db 12, 120, 72, 1, 12, 104, 72, 0, 12, 104, 208, 8
+    db 8, 168, 176, 1, 8, 120, 176, 0, 8, 120, 208, 2, $FF
 ProgTiaDatang:
     db 0, 1, 0, 0
     db 8, 120, 208, 1, 8, 120, 168, 0, 8, 72, 168, 4, $FF
@@ -1695,10 +1696,10 @@ ProgBeniDatang:
     db 0, 2, 5, 0
     db 10, 120, 192, 1, 10, 120, 176, 0, 10, 88, 176, 1, 10, 88, 104, 0
     db 10, 168, 104, 1, 10, 168, 72, 8, 12, 120, 208, 0
-    db 12, 104, 208, 1, 12, 104, 72, 0, 12, 72, 72, 4, $FF
+    db 12, 96, 208, 1, 12, 96, 72, 0, 12, 72, 72, 4, $FF
 ProgBeniPulang:
     db 1, 0, 0, 0
-    db 12, 104, 72, 1, 12, 104, 208, 0, 12, 120, 208, 8
+    db 12, 96, 72, 1, 12, 96, 208, 0, 12, 120, 208, 8
     db 10, 168, 72, 1, 10, 168, 104, 0, 10, 88, 104, 1
     db 10, 88, 176, 0, 10, 120, 176, 0, 10, 120, 192, 2, $FF
 ProgDartoDatang:
@@ -1716,7 +1717,7 @@ ProgNadiaDatang:
     db 12, 88, 56, 0, 12, 120, 56, 4, $FF
 ProgNadiaPulang:
     db 1, 0, 0, 0
-    db 12, 88, 56, 1, 12, 88, 208, 0, 12, 120, 208, 8
+    db 12, 80, 56, 1, 12, 80, 208, 0, 12, 120, 208, 8
     db 11, 168, 72, 1, 11, 168, 192, 0, 11, 208, 192, 1
     db 11, 208, 208, 2, $FF
 ProgSariDatang:
@@ -3753,6 +3754,7 @@ SECTION "kota_refresh_jalan", ROMX[$7B00], BANK[46]
 ; Prioritas: tile arah gerak sekarang, lalu preload arah
 ; belokan berikut ke buffer pasif CGB. DMG single-buffer.
 RefreshSpriteJalan:
+    call TanamTileRumahKota
     ld a, [FRAME_CTR]
     and 1
     ret z
@@ -4208,6 +4210,156 @@ RefreshRawatSlot:
     xor a
     ldh [$FF4F], a
     ret
+
+; District luar (mode 8/10/11): bangunan memakai tile rumah
+; farm asli. Setup mode memuat tile tebing/gerbang asli ke
+; slot 62-65/72-75/E8-EB/F8-FB; sekali per masuk district
+; (tanda byte pertama slot 62) tile rumah ditanam + palet
+; atap/dinding farm. Interior mode 12 memuat ulang tile
+; asli sendiri, jadi rak/meja interior tidak berubah.
+TanamTileRumahKota:
+    ld a, [FRAME_CTR]
+    and 1
+    ret nz                  ; frame ganjil milik refresh NPC
+    ld a, [MODE_GAME]
+    cp 8
+    jr z, .luar
+    cp 10
+    jr z, .luar
+    cp 11
+    jr z, .luar
+    ; Interior/kolam: pulihkan palet kota asli sekali.
+    ld a, [LANGKAH_RUMAH]
+    cp 34
+    ret z
+    ld a, 34
+    ld [LANGKAH_RUMAH], a
+    ld a, [FLAG_CGB]
+    or a
+    ret z
+    ld hl, PaletKotaAsli
+    ld a, $80
+    ldh [$FF68], a
+    ld b, 8
+.pulih0:
+    ld a, [hl+]
+    ldh [$FF69], a
+    dec b
+    jr nz, .pulih0
+    ld a, $90
+    ldh [$FF68], a
+    ld b, 8
+.pulih2:
+    ld a, [hl+]
+    ldh [$FF69], a
+    dec b
+    jr nz, .pulih2
+    ret
+.luar:
+    xor a
+    ldh [$FF4F], a
+    ld a, [LANGKAH_RUMAH]
+    cp 33
+    jr c, .langkah
+    ; Sudah beres: setup district/interior memuat ulang tile
+    ; asli, tanda slot 62 hilang -> mulai lagi dari tile 0.
+    ld a, [$9620]
+    cp $BF
+    jr nz, .tanam_ulang
+    ld a, [$9624]
+    cp $EA
+    jr nz, .tanam_ulang
+    ld a, [$9744]
+    cp $BF
+    jr nz, .tanam_ulang
+    ld a, [$8EA4]
+    cp $2F
+    jr nz, .tanam_ulang
+    ld a, [$8F84]
+    cp $FE
+    ret z
+.tanam_ulang:
+    xor a
+    ld [LANGKAH_RUMAH], a
+.langkah:
+    ld a, [LANGKAH_RUMAH]
+    inc a
+    ld [LANGKAH_RUMAH], a
+    dec a
+    cp 32
+    jr z, .palet
+    ; Setengah tile (8 byte) per frame: tulis VRAM VBlank
+    ; aman bersama refresh NPC/HUD. Sumber data berurutan,
+    ; tujuan slot bangunan dari tabel + paruh kedua.
+    ld c, a
+    srl a
+    add a, a
+    ld hl, TujuanTileRumahKota
+    rst $38
+    ld a, [hl+]
+    ld e, a
+    ld a, [hl]
+    ld d, a
+    ld a, c
+    and 1
+    jr z, .paruh_ok
+    ld a, e
+    add a, 8
+    ld e, a
+.paruh_ok:
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    ld hl, TileRumahKota_atap
+    rst $38
+    ld b, 8
+.salin:
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    dec b
+    jr nz, .salin
+    ret
+.palet:
+    ld a, [FLAG_CGB]
+    or a
+    ret z
+    ; Palet BG0 dinding/tanah farm, BG2 atap merah farm.
+    ld hl, PaletRumahKota
+    ld a, $80
+    ldh [$FF68], a
+    ld b, 8
+.palet0:
+    ld a, [hl+]
+    ldh [$FF69], a
+    dec b
+    jr nz, .palet0
+    ld a, $90
+    ldh [$FF68], a
+    ld b, 8
+.palet2:
+    ld a, [hl+]
+    ldh [$FF69], a
+    dec b
+    jr nz, .palet2
+    ret
+
+TujuanTileRumahKota:
+    dw $9620, $9630, $9640, $9650
+    dw $9720, $9730, $9740, $9750
+    dw $8E80, $8E90, $8EA0, $8EB0
+    dw $8F80, $8F90, $8FA0, $8FB0
+
+PaletRumahKota:
+    db $3F, $1F, $44, $00, $4F, $05, $17, $12
+    db $3F, $1F, $26, $04, $97, $00, $D7, $21
+PaletKotaAsli:
+    db $BF, $4B, $86, $00, $CF, $25, $98, $2E
+    db $E4, $7E, $86, $00, $CF, $25, $00, $40
+
+SECTION "kota_tile_rumah", ROMX[$7F00], BANK[46]
+INCLUDE "tile_rumah_kota.inc"
 
 SECTION "kota_dialog", ROMX[$7C17], BANK[11]
 INCLUDE "dialog_kota.inc"

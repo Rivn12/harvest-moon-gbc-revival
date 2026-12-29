@@ -107,6 +107,7 @@ DEF KEL_UMUMKAN  EQU $BA8D   ; bit0 hamil, bit1 lahir
 ; Sesi WRAM keluarga: magic, mode, pasangan ada/x/y,
 ; anak ada/x/y, potongan refresh, slot waktu 0/1/2.
 DEF SESI_KEL     EQU $CFE0
+DEF BARIS_KEL    EQU $CFDE  ; temp baris append, bukan refresh
 DEF SYARAT_HATI  EQU 90      ; poin minimum lamaran diterima
 DEF PESAN_NIKAH_A EQU 104
 DEF PESAN_NIKAH_B EQU 105
@@ -289,7 +290,7 @@ GambarBadanKeluarga:
 .tanpa_bob:
     push bc                 ; B tile awal, C baris total
     xor a
-    ld [SESI_KEL + 8], a    ; baris sekarang (temp, dipulihkan
+    ld [BARIS_KEL], a    ; baris sekarang (temp, dipulihkan
                             ; refresh dari siklusnya sendiri)
 .baris:
     xor a
@@ -297,7 +298,7 @@ GambarBadanKeluarga:
     ; Tile kiri baris ini -> B (dari tile awal di stack).
     pop bc
     push bc
-    ld a, [SESI_KEL + 8]
+    ld a, [BARIS_KEL]
     or a
     jr nz, .bukan_bawah
     ld a, [$CEFF]
@@ -319,7 +320,7 @@ GambarBadanKeluarga:
     ld b, a
     jr .flip_cek
 .bukan_bawah:
-    ld a, [SESI_KEL + 8]
+    ld a, [BARIS_KEL]
     add a, a
     add a, b
     ld b, a
@@ -329,7 +330,7 @@ GambarBadanKeluarga:
     srl a
     cp 1
     jr z, .flip
-    ld a, [SESI_KEL + 8]
+    ld a, [BARIS_KEL]
     or a
     jr nz, .tanpa_flip
     ld a, [$CEFF]
@@ -372,9 +373,9 @@ GambarBadanKeluarga:
     ld a, e
     sub 8
     ld e, a
-    ld a, [SESI_KEL + 8]
+    ld a, [BARIS_KEL]
     inc a
-    ld [SESI_KEL + 8], a
+    ld [BARIS_KEL], a
     pop bc
     push bc
     cp c
@@ -656,9 +657,11 @@ SalinChunkPasangan:
     add a, a
     add a, a
     add a, a
-    add a, a
+    add a, a               ; set * 128 byte rendah
     ld l, a
-    ld h, 0
+    ld a, b
+    srl a                  ; set 2 -> byte tinggi 1
+    ld h, a                ; (tanpa ini samping = depan)
     ld a, c
     add a, a
     add a, a
@@ -1155,13 +1158,13 @@ DekatTitikRumah:
     ; Rumah satu layar: koordinat pemain selalu < 256.
     ld a, [PEMAIN_X]
     sub b
-    add a, 32
-    cp 64
+    add a, 20
+    cp 40
     jr nc, .jauh
     ld a, [PEMAIN_Y]
     sub c
-    add a, 16
-    cp 56
+    add a, 12
+    cp 40
     jr nc, .jauh
     scf
     ret

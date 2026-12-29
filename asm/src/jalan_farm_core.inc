@@ -28,6 +28,15 @@ TabelTargetJadwal:
 
 ; Inisialisasi/spawn + gerak satu frame. SRAM aktif.
 GerakNpcFarm:
+    ; Sudah nikah: NPC di rumah, gerak farm berhenti.
+    ; (SRAM sudah aktif; cek inline, beda bank dari helper.)
+    ld a, [$BA81]
+    cp $4E
+    jr nz, .gerak_ok
+    ld a, [$BA80]
+    cp 1
+    ret z
+.gerak_ok:
     ld a, [NPC_X_SESI]
     or a
     jr nz, .sudah_init      ; x=0: WRAM awal, belum spawn
