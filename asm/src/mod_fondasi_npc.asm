@@ -75,6 +75,10 @@ DEF NPC_X_SESI   EQU $CEF7   ; WRAM: X dunia NPC menurut jadwal (CEF3-CEF6 dipak
 DEF NPC_Y_SESI   EQU $CEF8   ; WRAM: Y dunia NPC (byte rendah)
 DEF NPC_ADA_SESI EQU $CEF9   ; WRAM: 1 = NPC tampil, 0 = pulang
 DEF JADWAL_SESI  EQU $CEFA   ; WRAM: 0 pagi, 1 siang, 2 Minggu, 3 pulang
+DEF JALAN_SET  EQU $CEFC   ; set tile arah aktif 0/1/2, $FF belum
+DEF JALAN_MUAT EQU $CEFD   ; set tujuan<<4|potongan, $FF selesai
+DEF JALAN_ARAH EQU $CEFE   ; arah hadap 0 bawah 1 kiri 2 kanan 3 atas
+DEF JALAN_FASE EQU $CEFF   ; fase langkah 0-3
 DEF JAM_SRAM     EQU $B882   ; SRAM bank 0: jam 0..23
 DEF TANGGAL_SRAM EQU $B883   ; SRAM bank 0: tanggal-1 (0..29)
 DEF MUSIM_SRAM   EQU $B884   ; SRAM bank 0: musim 0..3
@@ -158,7 +162,10 @@ NpcVBlank:
     jr nz, .refresh_cgb
     call BersihkanSelNpc    ; save lama bisa punya sel solid
     call InisialisasiHati
-    call HitungJadwalNpc    ; posisi NPC menurut jam + hari
+    call HitungJadwalNpc    ; jadwal NPC menurut jam + hari
+    ld hl, $7E77            ; GerakNpcFarm bank 43
+    ld a, 43
+    call $217F
     call RefreshTileNpc     ; frame ganjil, 8 byte (HUD genap)
     call CekDialogNpc
     ld a, [FLAG_CGB]
@@ -341,25 +348,23 @@ CekEventHati:
     or a                    ; carry = 0
     ret
 
-; Jadwal NPC sederhana dari jam SRAM $B882 dan hari dalam pekan
-; (musim*30 + tanggal-1) mod 7, Senin = 0, Minggu = 6 (rumus
-; yang sama dengan tile hari game). Hasil di WRAM sesi supaya
-; GambarNpc (hook append) tidak perlu membaca SRAM. SRAM harus
-; sudah aktif (dipanggil sesudah InisialisasiHati).
+; Jadwal NPC dari jam SRAM + hari pekan. Posisi aktual
+; diurus mesin jalan (GerakNpcFarm bank 43): NPC berjalan
+; kaki ke pos jadwal, pulang jalan ke pintu rumah.
+; Hasil JADWAL_SESI 0 pagi, 1 siang, 2 Minggu, 3 pulang.
 HitungJadwalNpc:
     ld a, [JAM_SRAM]
     cp 6
     jr c, .pulang
     cp 18
     jr nc, .pulang
-    ; hari = (musim * 30 + tanggal-1) mod 7
     ld a, [MUSIM_SRAM]
     ld b, a
     add a, a
     add a, a
     add a, a
     add a, a
-    add a, a                ; musim * 32
+    add a, a
     sub b
     sub b                   ; musim * 30
     ld b, a
@@ -376,38 +381,27 @@ HitungJadwalNpc:
     ld a, [JAM_SRAM]
     cp 12
     jr nc, .siang
-    ; pagi 06-11: timur rumah
     xor a
-    ld [JADWAL_SESI], a
-    ld a, 168
-    ld [NPC_X_SESI], a
-    ld a, 64                ; 320 - 256
-    ld [NPC_Y_SESI], a
-    jr .tampil
+    jr .simpan
 .siang:
     ld a, 1
-    ld [JADWAL_SESI], a
-    ld a, 216
-    ld [NPC_X_SESI], a
-    ld a, 64
-    ld [NPC_Y_SESI], a
-    jr .tampil
+    jr .simpan
 .minggu:
     ld a, 2
+.simpan:
     ld [JADWAL_SESI], a
-    ld a, 112
-    ld [NPC_X_SESI], a
-    ld a, 128               ; 384 - 256
-    ld [NPC_Y_SESI], a
-.tampil:
+    ld a, [NPC_ADA_SESI]
+    cp 1
+    ret z
+    ld a, [JALAN_SET]
+    cp 3
+    ret nc                  ; belum init: spawn di GerakNpcFarm
     ld a, 1
     ld [NPC_ADA_SESI], a
     ret
 .pulang:
     ld a, 3
     ld [JADWAL_SESI], a
-    xor a
-    ld [NPC_ADA_SESI], a
     ret
 
 ; Naikkan penghitung jenuh 255 di alamat HL.
@@ -634,6 +628,18 @@ HadiahNpc:
     pop bc
     ld a, b
     call TambahPoinHati
+    ; Ulang tahun NPC 14 Semi ala FoMT: hadiah +10 ekstra.
+    ld a, [MUSIM_SRAM]
+    or a
+    jr nz, .bukan_ultah
+    ld a, [TANGGAL_SRAM]
+    cp 13
+    jr nz, .bukan_ultah
+    push bc
+    ld a, 10
+    call TambahPoinHati
+    pop bc
+.bukan_ultah:
     call CekEventHati
     ld a, 21                ; event hati pertama mengalahkan hadiah
     jp c, TampilkanDialogIndeks
@@ -696,37 +702,33 @@ TabelOffsetDialog:
 
 
 ; Tambahkan 6 sprite NPC + 1 sprite hati sesudah sprite game.
-; D = OAM x kiri, E = OAM y atas.
+; D = OAM x kiri, E = OAM y atas. Tile bawah berganti kaki
+; langkah saat fase 1/3; arah kiri flip OAM + tukar tile;
+; fase 3 depan/belakang kaki cermin (flip baris bawah saja).
 GambarNpc:
     ld a, [NPC_ADA_SESI]
     cp 1
-    ret nz                  ; pulang / jadwal belum dihitung
-    ld a, [NPC_X_SESI]
-    cp 168
-    jr z, .posisi_ok
-    cp 216
-    jr z, .posisi_ok
-    cp 112
-    ret nz                  ; WRAM sesi belum valid frame pertama
-.posisi_ok:
+    ret nz
+    ld a, [JALAN_SET]
+    cp 3
+    ret nc                  ; tile arah belum termuat
     ldh a, [OAM_TERPAKAI]
     cp 160 - 28 + 1
-    ret nc                  ; slot bebas kurang dari 7 sprite
-
-    ; dx = NPC x jadwal - pemain_x; hanya terima -96..95.
+    ret nc
+    ; dx = NPC x - pemain_x; hanya terima -96..95.
     ld hl, PEMAIN_X
     ld a, [NPC_X_SESI]
     sub [hl]
     ld d, a
     ld a, 0
     inc hl
-    sbc a, [hl]             ; A = byte tinggi dx
+    sbc a, [hl]
     or a
     jr z, .dx_positif
     cp $FF
     ret nz
     ld a, d
-    cp 160                  ; dx >= -96
+    cp 160
     ret c
     jr .dx_ok
 .dx_positif:
@@ -736,15 +738,10 @@ GambarNpc:
 .dx_ok:
     ld a, [PEMAIN_LAYAR_X]
     add a, d
-    ld d, a                 ; D = OAM x kiri NPC
+    ld d, a
     cp 169
-    ret nc                  ; di luar kanan / underflow kiri jauh
-    ; D 0..7: sprite kiri terpotong sebagian di tepi, tetap gambar
-    ; (hardware memotong per piksel; versi lama menyembunyikan
-    ; seluruh NPC sehingga tampak menyusut saat kamera geser).
-
-    ; dy = NPC y jadwal - pemain_y; hanya terima -96..95.
-    ; Semua posisi jadwal y-nya 320/384, byte tinggi selalu 1.
+    ret nc
+    ; dy = NPC y - pemain_y (y NPC byte tinggi selalu 1).
     ld hl, PEMAIN_Y
     ld a, [NPC_Y_SESI]
     sub [hl]
@@ -766,33 +763,78 @@ GambarNpc:
     ret nc
 .dy_ok:
     ld a, [PEMAIN_LAYAR_Y]
-    sub 8                   ; OAM y atas pemain
+    sub 8
     add a, e
-    ld e, a                 ; E = OAM y atas NPC (baris bawah sprite)
+    ld e, a
+    ; Bob 1px saat fase langkah.
+    ld a, [JALAN_FASE]
+    and 1
+    jr z, .tanpa_bob
+    dec e
+.tanpa_bob:
+    ld a, e
     cp 161
-    ret nc                  ; di luar bawah / underflow atas jauh
-    ; Baris sprite yang Y-nya 0 atau >160 disembunyikan per baris
-    ; di loop bawah, baris lain tetap tampil terpotong alami.
-
-    ; Tulis 6 sprite: baris bawah, tengah, atas (seperti pemain).
+    ret nc
     ldh a, [OAM_TERPAKAI]
     ld l, a
     ld h, HIGH(SHADOW_OAM)
-    xor a
-    ld [TILE_IDX_SESI], a   ; indeks tile 0..5 NPC, 6 hati
-    ld c, 3                 ; tiga baris sprite
+    ld c, 0                 ; baris 0 bawah, 1 tengah, 2 atas
 .baris:
-    ; sprite kiri baris ini: y = E, x = D, tile = B
+    ; Indeks tile kiri baris ini di B, flip di TILE_IDX_SESI.
+    xor a
+    ld [TILE_IDX_SESI], a
+    ld a, c
+    or a
+    jr nz, .bukan_bawah
+    ld a, [JALAN_FASE]
+    and 1
+    jr z, .bukan_bawah
+    ld b, 6                 ; kaki langkah kiri
+    jr .flip_cek
+.bukan_bawah:
+    ld a, c
+    add a, a
+    ld b, a                 ; 0/2/4
+.flip_cek:
+    ld a, [JALAN_ARAH]
+    cp 1
+    jr z, .flip
+    ld a, c
+    or a
+    jr nz, .tanpa_flip
+    ld a, [JALAN_FASE]
+    cp 3
+    jr nz, .tanpa_flip
+    ld a, [JALAN_ARAH]
+    cp 1
+    jr z, .tanpa_flip
+    cp 2
+    jr z, .tanpa_flip
+.flip:
+    ld a, $20
+    ld [TILE_IDX_SESI], a
+    inc b                   ; tile kanan digambar di kiri
+.tanpa_flip:
+    ; sprite kiri
     ld a, e
     cp 161
     jr c, .y_kiri_ok
-    xor a                   ; baris di luar layar: sembunyikan
+    xor a
 .y_kiri_ok:
     ld [hl+], a
     ld a, d
     ld [hl+], a
-    call TulisTileAttrNpc   ; tile + atribut (CGB/DMG)
-    ; sprite kanan: x = D + 8
+    ld a, b
+    call TulisTileAttrNpc
+    ; sprite kanan: indeks tile pasangan
+    ld a, [TILE_IDX_SESI]
+    or a
+    jr z, .kanan_biasa
+    dec b
+    jr .kanan_ok
+.kanan_biasa:
+    inc b
+.kanan_ok:
     ld a, e
     cp 161
     jr c, .y_kanan_ok
@@ -802,14 +844,18 @@ GambarNpc:
     ld a, d
     add a, 8
     ld [hl+], a
-    call TulisTileAttrNpc   ; tile + atribut (CGB/DMG)
+    ld a, b
+    call TulisTileAttrNpc
     ld a, e
-    sub 8                   ; baris berikut lebih atas
+    sub 8
     ld e, a
-    dec c
+    inc c
+    ld a, c
+    cp 3
     jr nz, .baris
-    ; Sprite hati di atas kepala NPC: E sesudah loop = y atas
-    ; NPC - 8, x di tengah badan. Di luar layar Y ditulis 0.
+    ; Hati di atas kepala (indeks tile 8).
+    xor a
+    ld [TILE_IDX_SESI], a
     ld a, e
     cp 161
     jr c, .hati_y_ok
@@ -819,56 +865,55 @@ GambarNpc:
     ld a, d
     add a, 4
     ld [hl+], a
-    call TulisTileAttrNpc   ; indeks 6 = tile hati level sekarang
-    ; Majukan penanda OAM (game meresetnya sesudah DMA).
+    ld a, 8
+    call TulisTileAttrNpc
     ldh a, [OAM_TERPAKAI]
     add a, 28
     ldh [OAM_TERPAKAI], a
     ret
 
-; Palet OBJ 6 di VBlank: transparan, outline cokelat, merah
-; bandana/gaun, kulit (redesain sprite dari pemilik, 28 Des 2026).
-; Palet 7 dipakai bar HUD; sprite game hanya palet 0/1 di farm.
-
-; Tulis tile + atribut sprite berikutnya (indeks TILE_IDX_SESI
-; 0..5 badan NPC, 6 hati) ke shadow OAM di HL, HL maju 2.
-; CGB tile $D0-$D6 bank 1 palet OBJ 6; DMG tile celah bank 0
-; $CA-$CD/$DA-$DC atribut OBP0 seperti pemain. BC/DE dipertahankan.
+; Tulis tile indeks A (0-5 badan, 6-7 kaki, 8 hati) + atribut
+; ke OAM di HL. Flip dari TILE_IDX_SESI ($20 atau 0).
+; CGB tile $D0-$D8 bank 1 palet OBJ 6; DMG tile celah
+; $CA-$CD/$DA-$DE atribut OBP0. BC/DE dipertahankan.
 TulisTileAttrNpc:
     push bc
     push de
+    ld b, a
     ld a, [FLAG_CGB]
     or a
     ld de, TabelTileIdDmg
     jr z, .pilih
     ld de, TabelTileIdCgb
 .pilih:
-    ld a, [TILE_IDX_SESI]
-    inc a
-    ld [TILE_IDX_SESI], a
-    dec a
+    ld a, b
     add a, e
     ld e, a
     jr nc, .tanpa_carry
     inc d
 .tanpa_carry:
     ld a, [de]
-    ld [hl+], a             ; nomor tile
+    ld [hl+], a
     ld a, [FLAG_CGB]
     or a
-    ld a, $00               ; DMG: OBP0
+    ld a, $00
     jr z, .atribut
-    ld a, NPC_ATTR          ; CGB: palet OBJ 6 + VRAM bank 1
+    ld a, NPC_ATTR
 .atribut:
+    push hl
+    ld hl, TILE_IDX_SESI
+    or [hl]
+    pop hl
     ld [hl+], a
     pop de
     pop bc
     ret
 
 TabelTileIdCgb:
-    db $D0, $D1, $D2, $D3, $D4, $D5, $D6
+    db $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8
 TabelTileIdDmg:
-    db $CA, $CB, $CC, $CD, $DA, $DB, $DC
+    db $CA, $CB, $CC, $CD, $DA, $DB, $DD, $DE, $DC
+
 
 TulisPaletNpc:
     ld a, $B0               ; indeks palet OBJ 6 + auto-increment
@@ -891,57 +936,118 @@ TulisPaletNpc:
 
     ret
 
-; Segarkan tile NPC 8 byte per frame bergilir (96 byte, siklus
-; 16 frame) ke VRAM bank 1 $8D00. Potongan kecil mengikuti pola
-; HUD yang terbukti tidak menggeser penulisan tile game.
-
-; Segarkan tile NPC + hati 8 byte per frame bergilir (14 potongan
-; = 112 byte, siklus 16 frame ganjil) supaya total tulis VRAM di
-; hook gabungan tetap 8 byte/frame seperti pola aman tahap 3.
-; Sumber potongan 0..11 = TabelTileNpc, 12..13 = tile hati level
-; sekarang. Tujuan CGB berurutan $8D00 bank 1; tujuan DMG celah
-; bank 0 $8CA0/$8DA0/$8DC0 (tabel di bawah).
+; Segarkan tile NPC 8 byte/frame ganjil (HUD frame genap).
+; Bila set arah baru sedang dimuat: 2 potongan (16 byte) per
+; frame ganjil supaya belok selesai ~16 frame; NPC berhenti
+; selama muat. Selain itu rawat bergilir 16 potongan badan/
+; kaki set aktif + 2 potongan hati (siklus 18), supaya tile
+; yang tertimpa sprite game pulih sendiri.
 RefreshTileNpc:
     ld a, [FRAME_CTR]
     and 1
-    ret z                   ; frame ganjil saja (HUD genap)
+    ret z                   ; frame ganjil saja
+    ld a, [JALAN_MUAT]
+    cp $FF
+    jr z, .rawat
+    ; Muat 2 potongan set tujuan lewat rutin bank 62.
+    ld b, a
+    and $0F
+    ld c, a                 ; C = potongan
+    ld a, b
+    swap a
+    and $0F
+    ld b, a                 ; B = set tujuan
+    push bc
+    call SalinChunkJalanFarmJauh
+    pop bc
+    inc c
+    ld a, c
+    cp 16
+    jr nc, .muat_selesai
+    push bc
+    call SalinChunkJalanFarmJauh
+    pop bc
+    inc c
+    ld a, c
+    cp 16
+    jr nc, .muat_selesai
+    ld a, b
+    swap a
+    or c
+    ld [JALAN_MUAT], a
+    ret
+.muat_selesai:
+    ld a, b
+    ld [JALAN_SET], a
+    ld a, $FF
+    ld [JALAN_MUAT], a
+    ret
+.rawat:
+    ld a, [JALAN_SET]
+    cp 3
+    ret nc
     ld a, [FRAME_CTR]
     srl a
-    and 15
-    cp 14
-    ret nc                  ; 2 frame istirahat per siklus
-    ld c, a                 ; C = potongan 0..13
-    ; --- sumber ---
-    cp 12
-    jr nc, .sumber_hati
-    add a, a
-    add a, a
-    add a, a                ; potongan * 8
-    ld hl, TabelTileNpc
-    rst $38
-    jr .tujuan
-.sumber_hati:
+    and 31
+    cp 18
+    ret nc
+    ld c, a                 ; potongan rawat 0-17
+    cp 16
+    jr nc, .rawat_hati
+    ld a, [JALAN_SET]
+    ld b, a
+    jp SalinChunkJalanFarmJauh
+.rawat_hati:
     call AktifkanSram
     ld a, [HATI_LEVEL]
     cp 5
     jr c, .level_ok
     ld a, 4
 .level_ok:
-    add a, a
-    add a, a
-    add a, a
-    add a, a                ; level * 16
     ld b, a
     ld a, c
-    sub 12
+    sub 16
+    ld c, a
+    ld hl, $7EB6            ; SalinHatiFarm bank 42
+    ld a, 42
+    jp $217F
+
+; Far-call salin chunk sprite jalan bank 62.
+; B = set arah, C = potongan 0-15. BC dipertahankan rutin sana.
+SalinChunkJalanFarmJauh:
+    ld hl, $7EB3
+    ld a, 42
+    jp $217F
+
+; Rutin salin chunk sprite jalan farm, bank 42 padding.
+; Data sprite di bank 39 (depan persis redesain pemilik).
+SECTION "npc_salin_jalan", ROMX[$7EB3], BANK[42]
+    jp SalinChunkJalanFarm
+    jp SalinHatiFarm        ; $7EB6
+SalinChunkJalanFarm:
+    push bc
+    ; Sumber = tabel + set*128 + potongan*8.
+    ld a, b
     add a, a
     add a, a
-    add a, a                ; (potongan - 12) * 8
-    add a, b
-    ld hl, TabelTileHati
-    rst $38
-.tujuan:
-    ld a, [FLAG_CGB]
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    add a, a               ; set * 128 (byte rendah 0)
+    ld l, a
+    ld h, 0
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    ld e, a
+    ld d, 0
+    add hl, de
+    ld de, $7E69
+    add hl, de
+    ; Tujuan.
+    ld a, [$C0BB]           ; FLAG_CGB
     or a
     jr z, .tujuan_dmg
     ld a, c
@@ -949,15 +1055,15 @@ RefreshTileNpc:
     add a, a
     add a, a
     ld e, a
-    ld d, $8D               ; $8D00 + potongan*8, VRAM bank 1
+    ld d, $8D               ; $8D00 + potongan*8, tile $D0..
     ld a, 1
     ldh [$FF4F], a
     jr .salin
 .tujuan_dmg:
     ld a, c
-    add a, a                ; offset tabel dw
+    add a, a
     push hl
-    ld hl, TabelTujuanDmg
+    ld hl, TabelTujuanJalanDmg
     rst $38
     ld a, [hl+]
     ld e, a
@@ -971,46 +1077,60 @@ RefreshTileNpc:
         inc de
     ENDR
     xor a
-    ldh [$FF4F], a          ; kembali VRAM bank 0 (diabaikan DMG)
+    ldh [$FF4F], a
+    pop bc
+    ret
+; Salin potongan tile hati: B level, C potongan 0/1.
+SalinHatiFarm:
+    ld a, b
+    add a, a
+    add a, a
+    add a, a
+    add a, a
+    ld b, a
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    add a, b
+    ld hl, TabelTileHati
+    rst $38
+    ld a, [$C0BB]
+    or a
+    jr z, .hati_dmg
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    add a, $80              ; tile hati $D8
+    ld e, a
+    ld d, $8D
+    ld a, 1
+    ldh [$FF4F], a
+    jr .hati_salin
+.hati_dmg:
+    ld a, c
+    add a, a
+    add a, a
+    add a, a
+    add a, $C0              ; tile hati DMG $DC
+    ld e, a
+    ld d, $8D
+.hati_salin:
+    REPT 8
+        ld a, [hl+]
+        ld [de], a
+        inc de
+    ENDR
+    xor a
+    ldh [$FF4F], a
     ret
 
-; Tujuan tile DMG per potongan: badan $CA-$CD lalu $DA-$DB,
-; hati $DC. Celah ini kosong di farm/SELECT/dialog DMG asli
-; (probe emulator tahap 4); refresh hanya jalan di farm.
-TabelTujuanDmg:
+; Tujuan DMG per potongan: badan $CA-$CD/$DA-$DB, kaki
+; $DD-$DE (celah farm DMG, probe tahap 4 + integrasi).
+TabelTujuanJalanDmg:
     dw $8CA0, $8CA8, $8CB0, $8CB8, $8CC0, $8CC8, $8CD0, $8CD8
-    dw $8DA0, $8DA8, $8DB0, $8DB8, $8DC0, $8DC8
-
-; PNG 16x24, 3 warna + transparan, terverifikasi 2bpp cocok).
-; Urutan tile bawah-kiri, bawah-kanan, tengah-kiri, tengah-kanan,
-; atas-kiri, atas-kanan (sama seperti susunan sprite pemain).
-TabelTileNpc:
-    ; tile $D0 bawah-kiri
-    db $68, $37, $78, $37, $7f, $07, $17, $0f
-    db $27, $1f, $3f, $00, $0f, $06, $1f, $00
-    ; tile $D1 bawah-kanan
-    db $16, $ec, $1e, $ec, $fe, $e0, $e8, $f0
-    db $e4, $f8, $fc, $00, $f0, $60, $f8, $00
-    ; tile $D2 tengah-kiri
-    db $7f, $1f, $ff, $1b, $ff, $1b, $ef, $1f
-    db $77, $0f, $6f, $00, $79, $07, $28, $17
-    ; tile $D3 tengah-kanan
-    db $fe, $f8, $ff, $d8, $ff, $d8, $f7, $f8
-    db $ee, $f0, $f6, $00, $9e, $e0, $14, $e8
-    ; tile $D4 atas-kiri
-    db $00, $00, $07, $00, $18, $07, $20, $1f
-    db $24, $1f, $40, $3f, $7f, $00, $7f, $03
-    ; tile $D5 atas-kanan
-    db $00, $00, $e0, $00, $18, $e0, $04, $f8
-    db $24, $f8, $02, $fc, $fe, $00, $fe, $c0
-
-; Halaman dialog NPC uji: 4 varian x 2 halaman, format mesin asli
-; (header 10 byte + teks 2 baris x 16 + penutup $FE/$FF). Header:
-; tanpa pilihan, callback = ret di bank ini (pola callback standar
-; pesan asli, mis. $7078 bank 7 juga ret). Encoding huruf sama
-; dengan dialog asli ($00-$19 A-Z, $1A-$33 a-z, $EF spasi).
-; Nama "NPC UJI" placeholder jelas uji, bukan karakter nikah.
-
+    dw $8DA0, $8DA8, $8DB0, $8DB8, $8DD0, $8DD8, $8DE0, $8DE8
 ; Tile hati 8x8 per level 0..4: outline saja -> makin penuh.
 ; Warna 2 merah outline+isi (CGB palet OBJ 6), 3 highlight.
 TabelTileHati:
@@ -1029,6 +1149,27 @@ TabelTileHati:
     ; level 4: penuh + highlight
     db $00,$66, $60,$FF, $00,$FF, $00,$FF
     db $00,$7E, $00,$3C, $00,$18, $00,$00
+SECTION "npc_sprite_jalan", ROMX[$7E69], BANK[39]
+INCLUDE "sprite_jalan_farm.inc"
+SECTION "npc_gerak_jalan", ROMX[$7E77], BANK[43]
+    jp GerakNpcFarm
+INCLUDE "jalan_farm_core.inc"
+SECTION "npc_helper_jalan", ROMX[$7EA8], BANK[44]
+    jp MenolehPemainFarm
+    jp MuatSetFarm
+    jp PemainMenghalangiFarm
+    jp DorongPemainFarm
+INCLUDE "jalan_farm_helpers.inc"
+
+
+
+; Halaman dialog NPC uji: 4 varian x 2 halaman, format mesin asli
+; (header 10 byte + teks 2 baris x 16 + penutup $FE/$FF). Header:
+; tanpa pilihan, callback = ret di bank ini (pola callback standar
+; pesan asli, mis. $7078 bank 7 juga ret). Encoding huruf sama
+; dengan dialog asli ($00-$19 A-Z, $1A-$33 a-z, $EF spasi).
+; Nama "NPC UJI" placeholder jelas uji, bukan karakter nikah.
+
 
 ; Halaman dialog NPC di padding bank 9 $7700 (sesudah dispatcher
 ; bersama $7600-$7639; bank 41 tidak muat lagi sesudah dialog

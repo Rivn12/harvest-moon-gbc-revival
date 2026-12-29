@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Generator halaman dialog NPC kota -> asm/src/dialog_kota.inc.
 
-Tahap 6 jalur B: empat interior pusat kota memakai ulang mode 12
-(kedai Sari, toko bunga Rani, toko alat Dimas, restoran Bimo)
-+ NPC plaza berkeliaran Tia. Tiap NPC satu id pesan placeholder
-kosong (84-90), dua varian bergilir kecuali hasil transaksi Bimo,
+Tahap 7 jalur C: NPC kota pusat (Rani, Dimas, Bimo, Tia) id
+pesan 85-90 di dialog_kota.inc bank 11, plus NPC district
+utara/barat (Lala, Beni, Darto, Nadia) id 94-97 di
+dialog_kota_district.inc bank 36/62. Dialog Sari lama id 84 sudah
+dihapus dari sini karena id 84 milik Sari berhati tahap 6.
 Bahasa Indonesia natural sopan ringkas, tanpa koma (font game
 tidak punya koma). Encoding sama dialog asli: A-Z $00-$19,
 a-z $1A-$33, spasi $EF, titik $4C, seru $40, tanya $41.
@@ -20,31 +21,51 @@ OUT = ROOT / "asm/src/dialog_kota.inc"
 # label asm, id pesan, nama, varian
 # (baris2 hal1, baris1 hal2, baris2 hal2); baris1 hal1 = nama.
 NPC = [
-    ("DialogSari", 84, "SARI", [
-        ("Halo halo!", "Aku Sari yang", "jaga kedai ini."),
-        ("Mampir lagi ya?", "Duduk santai aja", "tidak usah buru."),
-    ]),
     ("DialogRani", 85, "RANI", [
         ("Hai! Aku Rani ya", "jaga toko bunga.", "Benihnya segar."),
-        ("Balik lagi nih!", "Bunga bikin farm", "makin hidup loh."),
+        ("Balik lagi nih!", "Buka jam 8 pagi", "sampai 6 sore."),
     ]),
     ("DialogDimas", 86, "DIMAS", [
         ("Halo! Aku Dimas.", "Alat farm semua", "ada di sini."),
         ("Santai aja lihat", "dulu alatnya ya.", "Tidak usah buru."),
     ]),
-    # Bimo: id dipilih kode transaksi sebelum dialog tampil.
-    ("DialogBimoMakan", 87, "BIMO", [
-        ("Siap! Makan dulu", "100G masuk ya.", "Selamat makan!"),
+    ("DialogBimo", 87, "BIMO", [
+        ("Halo! Aku Bimo.", "Laper ya? Menu", "hari ini enak."),
+        ("Mampir lagi ya!", "Makan enak bikin", "kerja semangat."),
     ]),
-    ("DialogBimoKurang", 88, "BIMO", [
-        ("Waduh maaf ya.", "Uangmu belum", "cukup 100G nih."),
+    ("DialogTutup", 88, "TOKO", [
+        ("Maaf lagi tutup.", "Buka jam 8 pagi", "sampai 6 sore."),
+        ("Hari ini libur.", "Besok mampir ya", "jangan lupa loh."),
     ]),
-    ("DialogBimoKenyang", 89, "BIMO", [
-        ("Kamu kenyang ya", "kelihatan nih.", "Nanti aja ya."),
+]
+NPC_PAPAN = [
+    ("DialogPapanKota", 89, "PAPAN KOTA", [
+        ("Toko buka jam 8", "sampai 6 sore.", "Minggu libur ya."),
+        ("Bar jus buka", "jam 6 sore ya.", "Utara kota tuh."),
     ]),
     ("DialogTia", 90, "TIA", [
         ("Hai! Aku Tia.", "Plaza ini enak", "buat santai."),
-        ("Bangunan pusat", "bisa dimasuki.", "Coba keliling!"),
+        ("Utara barat kota", "sekarang ramai.", "Coba keliling!"),
+    ]),
+]
+
+# NPC district utara/barat, id 94-97, callback bank 6.
+NPC_DISTRICT = [
+    ("DialogLala", 94, "LALA", [
+        ("Hai! Aku Lala.", "Bar jus buka", "jam 6 sore ya."),
+        ("Jus segar nih!", "Capek kerja", "minum dulu yuk."),
+    ]),
+    ("DialogBeni", 95, "BENI", [
+        ("Halo aku Beni.", "Butuh kayu atau", "perluas rumah?"),
+        ("Material siap.", "Buka jam 8 pagi", "sampai 6 sore."),
+    ]),
+    ("DialogDarto", 96, "DARTO", [
+        ("Halo aku Darto.", "Sapi ayam dan", "pakan ada sini."),
+        ("Hewan sehat ya.", "Buka jam 8 pagi", "sampai 6 sore."),
+    ]),
+    ("DialogNadia", 97, "NADIA", [
+        ("Halo aku Nadia.", "Mau berdoa atau", "ramalan hari ini"),
+        ("Tenang aja ya.", "Buka jam 8 pagi", "sampai 6 sore."),
     ]),
 ]
 
@@ -72,12 +93,13 @@ def encode(teks: str) -> list[int]:
     return kode
 
 
-def halaman(baris1: str, baris2: str, penutup: int) -> list[str]:
+def halaman(baris1: str, baris2: str, penutup: int,
+            callback="CallbackDialogKota") -> list[str]:
     def db(data):
         return "    db " + ",".join(f"${b:02X}" for b in data)
     return [
         "    db $00,$00,$00,$00,$00,$00",
-        "    dw CallbackDialogKota",
+        f"    dw {callback}",
         "    db $00,$00",
         db(encode(baris1)),
         db(encode(baris2)),
@@ -85,22 +107,34 @@ def halaman(baris1: str, baris2: str, penutup: int) -> list[str]:
     ]
 
 
-def main() -> None:
+def tulis(daftar, out, callback):
     baris = [
         "; Halaman dialog NPC kota — DIHASILKAN",
         "; tools/gen_dialog_kota.py, jangan edit manual.",
         "; Satuan dialog 86 byte (2 halaman x 43).",
     ]
     total = 0
-    for label, id_pesan, nama, varian in NPC:
+    for label, id_pesan, nama, varian in daftar:
         baris.append(f"{label}:  ; id pesan {id_pesan}")
         for i, (l2, p2a, p2b) in enumerate(varian):
             baris.append(f"    ; varian {i}")
-            baris += halaman(nama, l2, 0xFE)
-            baris += halaman(p2a, p2b, 0xFF)
+            baris += halaman(nama, l2, 0xFE, callback)
+            baris += halaman(p2a, p2b, 0xFF, callback)
             total += 86
-    OUT.write_text("\n".join(baris) + "\n")
-    print(f"{OUT} ditulis ({total} byte dialog, {len(NPC)} id pesan)")
+    out.write_text("\n".join(baris) + "\n")
+    print(f"{out} ditulis ({total} byte dialog, {len(daftar)} id pesan)")
+
+
+def main() -> None:
+    tulis(NPC, OUT, "CallbackDialogKota")
+    tulis(NPC_PAPAN, ROOT / "asm/src/dialog_kota_papan.inc",
+          "CallbackDialogPapan")
+    # District dipecah dua bank padding (integrasi tahap 7):
+    # Lala/Beni bank 36, Darto/Nadia bank 62.
+    tulis(NPC_DISTRICT[:2], ROOT / "asm/src/dialog_kota_district.inc",
+          "CallbackDialogDistrict")
+    tulis(NPC_DISTRICT[2:], ROOT / "asm/src/dialog_kota_district_b.inc",
+          "CallbackDialogDistrictB")
 
 
 if __name__ == "__main__":

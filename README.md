@@ -8,7 +8,35 @@ dibangun bertahap di atas mesin game aslinya.
 ROM tidak disertakan di proyek ini. Semua build mengambil ROM milik
 pengguna sebagai input lokal.
 
-## Keadaan tahap 6 — kota berfungsi (integrasi final)
+## Keadaan tahap 7 — integrasi final ala FoMT
+
+Sembilan IPS bebas urutan sesudah teks Indonesia (kambing
+sesudah teks supaya labelnya menang): Teks Indonesia, HUD
+Stamina, Fondasi NPC, Kota Tahap 7, Nikah, Kambing, Tas
+Numpuk, Festival Bunga, Snapshot Peternak. Dispatcher v4
+identik di semua IPS; overlap hanya byte identik itu,
+checksum, dan label kambing terhadap teks.
+
+- NPC farm, pasangan, anak, dan NPC kota berjalan kaki
+  4 arah dengan fase kaki bergantian, menoleh saat diam,
+  berhenti saat dialog/pemain menghalangi, badan solid.
+  Jadwal antar lokasi benar-benar disusuri, bukan teleport.
+- Kota 8 interior khas, toko/jasa asli mode 20-26, jam
+  buka/libur, district utara/barat, shipping Exit jam 16
+  diperbaiki.
+- Hati bertahap, hadiah favorit/suka/netral/benci, ngobrol
+  harian, event hati, bonus ulang tahun NPC 14 Semi.
+- Lamaran hati >= 90, upacara dialog, pasangan di rumah,
+  hamil, anak lahir dan besar, anak berkeliaran.
+- Kambing (reskin mesin sapi, dinyatakan jujur), tas
+  numpuk 99, Festival Bunga 15 Semi, snapshot peternak
+  START+arah (bukan save-state emulator).
+- Readable assembly 12,61% ROM, kode C 0% (game asli
+  assembly SM83). HP/hardware asli belum dites.
+- Adaptasi mekanisme Friends of Mineral Town dan batasnya:
+  `docs/mekanisme-fomt.md`. Detail tes: laporan tahap 7.
+
+## Keadaan tahap 6 — kota berfungsi
 
 - Satu IPS kota final `Mod-HMGBC-KotaTahap6.ips` (alias
   `Mod-HMGBC-KotaUji.ips`, isi sama): kota jalan bebas 4

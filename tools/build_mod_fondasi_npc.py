@@ -45,12 +45,15 @@ WILAYAH_IZIN = [
     (0x04F6, 0x04F9, "hook call SoundUpdate di VBlankHandler"),
     (0x3FE6, 0x3FF3, "trampoline VBlank akhir bank 0"),
     (0x3421 + 11 * 3, 0x3421 + 11 * 3 + 3, "entri tabel pesan id 11"),
-    (offset(9, 0x7600), offset(9, 0x7700), "dispatcher bersama bank 9"),
-    (offset(9, 0x7700), 10 * 0x4000, "halaman dialog NPC bank 9"),
+    (offset(9, 0x7700), 10 * 0x4000, "dialog NPC + dispatcher v4 bank 9"),
     (offset(17, 0x5295), offset(17, 0x5297), "sel NPC atas template farm"),
     (offset(17, 0x52B5), offset(17, 0x52B7), "sel NPC template farm"),
     (offset(17, 0x52CB), offset(17, 0x52D5), "pagar area uji template farm"),
-    (offset(41, 0x7600), 42 * 0x4000, "kode NPC bank 41"),
+    (offset(41, 0x7600), offset(41, 0x7C99), "kode NPC bank 41"),
+    (offset(39, 0x7E69), 40 * 0x4000, "sprite jalan farm bank 39"),
+    (offset(42, 0x7EB3), 43 * 0x4000, "salin tile jalan farm bank 42"),
+    (offset(43, 0x7E77), 44 * 0x4000, "gerak jalan farm bank 43"),
+    (offset(44, 0x7EA8), 45 * 0x4000, "helper jalan farm bank 44"),
     (0x014E, 0x0150, "global checksum"),
 ]
 
@@ -79,7 +82,7 @@ def buat_ips(asli: bytes, mod: bytes) -> bytes:
             # ulang flag mod lain dengan $FF dan mematikannya saat
             # kedua patch diterapkan berurutan.
             if (j < n and asli[j] != mod[j] and j - i <= 8
-                    and not any(i <= f < j for f in (0x00F1, 0x00F2))):
+                    and not any(i <= f < j for f in range(0x00F1, 0x00FA))):
                 i = j
                 while i < n and asli[i] != mod[i]:
                     i += 1

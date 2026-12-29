@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Bangun patch kota tahap 6 FINAL Harvest Moon GBC (USA).
+"""Bangun patch kota tahap 7 KOTA TUNTAS Harvest Moon GBC (USA).
 
-Satu IPS gabungan jalur B (kota jalan bebas) + jalur C
-(Sari berhati/jadwal/jualan + Raka) + perbaikan bug shipping
-Exit kota jam 16. Tidak ada lagi IPS kota dan IPS NPC kota
-terpisah yang urutannya bisa salah: terapkan IPS ini
+Satu IPS gabungan kota jalan bebas + Sari/Raka berhati +
+interior khas 8 bangunan + NPC solid + mesin jalan 4 arah
+(animasi kaki/arah seperti pemain, rute persegi, penjaga
+mondar-mandir, transisi jadwal jalan kaki) + sprite khas
+tiap NPC + district utara/barat berfungsi + semua toko/jasa
+asli mode 20-26 (restoran Bimo kini transaksi asli, bukan
+makan custom tahap 6) +
+perbaikan bug shipping Exit kota jam 16. Terapkan IPS ini
 TERAKHIR sesudah HUD/teks/NPC farm (dispatcher superset).
 
 Empat area luar yang tileset-nya sama jadi kota uji jalan
@@ -15,21 +19,18 @@ bebas, ditambah kolam timur asli sebagai taman kota:
   mode 11, timur mode 9 kolam asli, selatan balik gudang,
   plus 4 pintu bangunan -> interior mode 12 (tahap 6: kedai
   Sari, toko bunga Rani, toko alat Dimas, restoran Bimo;
-  sub-area dipilih posisi pemain, NPC plaza Tia berkeliaran,
-  layanan toko asli mode 20/23 + transaksi makan Bimo).
-- mode 10 district utara: 2 bangunan, kios, plaza, pohon,
-  pintu selatan balik pusat.
-- mode 11 district barat (baru tahap 5): 2 bangunan, kios,
-  plaza, pohon, pintu timur balik pusat. Hambatan ladang Peri
-  tahap 4 dibuka dengan NOP panggilan soil di setup mode
-  11/12 (asm/src/mod_kota_uji.asm, CGB bank 14 + DMG bank 46).
-- mode 12 interior bersama 4 bangunan pusat (tahap 5 kedai,
-  tahap 6 multiplex sub-area): rak, meja, karpet, NPC per
-  sub-area + dialog Indonesia, pintu selatan balik pusat di
-  depan bangunan asal (spawn $CC7A=4 ditambah handler
-  spawn/scroll per sub-area, tabel asli hanya 0..3).
-  Layout ruang sama untuk keempatnya; yang beda NPC, palet,
-  dialog, dan layanannya.
+  sub-area dipilih posisi pemain, NPC plaza Tia rute
+  persegi, layanan toko asli mode 20/23/24).
+- mode 10 district utara: bar jus Lala + tukang kayu Beni
+  bisa dimasuki, kios, plaza, pohon, pintu selatan balik
+  pusat. Soil ladang Peri mode 10 juga di-NOP tahap 7.
+- mode 11 district barat: toko hewan Darto + gereja Nadia
+  bisa dimasuki, kios, plaza, pohon, pintu timur balik pusat.
+- mode 12 interior multiplex sub-area 0-7 dengan layout/prop
+  khas tiap bangunan (data rect tools/gen_interior_kota.py
+  diekspansi saat setup), penjaga jadwal/jam buka, layanan
+  toko/jasa asli mode 20-26, keluar mendarat di depan
+  bangunan asal district-nya.
 - mode 9 timur: kolam asli dipertahankan sebagai taman kota.
 
 Tilemap + atribut CGB dikompres encoder LZ optimal
@@ -39,9 +40,9 @@ mode; grid collision/warp diganti di bank 47. Kode kota
 (asm/src/mod_npc_kota_tahap6.asm, dispatcher superset v2)
 dirakit RGBDS dan di-overlay berurutan di builder ini.
 ROM mod lokal build/, yang dibagikan hanya IPS
-~/workspace/your_files/Mod-HMGBC-KotaTahap6.ips (alias
+~/workspace/your_files/Mod-HMGBC-KotaTahap7.ips (alias
 Mod-HMGBC-KotaUji.ips isi sama persis, supaya toggle kota
-lama tetap menunjuk patch final).
+lama tetap menunjuk patch final; IPS tahap 6 tidak ditimpa).
 
 Pakai: python3 tools/build_patch_kota_uji.py
 """
@@ -86,7 +87,7 @@ PUSAT = [
 UTARA = [               # mode 10, grid asli hanya 14 baris
     "###############",
     "#..BBB...BBB..#",
-    "#..BBB...BBB..#",
+    "#..BIB...BIB..#",   # I = pintu bar jus / tukang kayu
     "#PPPPPPPPPPPPP#",
     "#.T..PPPPP..T.#",
     "#....PPPPP....#",
@@ -102,7 +103,7 @@ UTARA = [               # mode 10, grid asli hanya 14 baris
 BARAT = [               # mode 11, spawn (208,208) pintu timur
     "###############",
     "#..BBB...BBB..#",
-    "#..BBB...BBB..#",
+    "#..BIB...BIB..#",   # I = pintu toko hewan / gereja
     "#PPPPPPPPPPPPP#",
     "#.T..PPPPP..T.#",
     "#....PPPPP....#",
@@ -143,10 +144,10 @@ DISTRICT = [
      {"U": 0x23, "W": 0x24, "E": 0x22, "S": 0x20, "I": 0x25},
      [(10, 0x54E5, 452), (42, 0x54E5, 452)], (0x4566, 178),
      (0x704C, 510), False),
-    ("utara mode 10", UTARA, {"D": 0x21},
+    ("utara mode 10", UTARA, {"D": 0x21, "I": 0x25},
      [(10, 0x57ED, 251), (42, 0x57ED, 251)], (0x46B0, 145),
      (0x737C, 476), False),
-    ("barat mode 11", BARAT, {"E": 0x21},
+    ("barat mode 11", BARAT, {"E": 0x21, "I": 0x25},
      [(23, 0x79EA, 228), (55, 0x7A02, 228)], (0x4741, 136),
      (0x7558, 510), True),
     ("interior mode 12", INTERIOR, {"D": 0x21},
@@ -342,7 +343,7 @@ def buat_ips(asli: bytes, mod: bytes) -> bytes:
                 j += 1
             if (j < n and asli[j] != mod[j] and j - i <= 8
                     and not any(i <= f < j
-                                for f in (0x00F1, 0x00F2, 0x00F3, 0x00F4))):
+                                for f in range(0x00F1, 0x00FA))):
                 i = j
                 while i < n and asli[i] != mod[i]:
                     i += 1
@@ -365,13 +366,14 @@ def main():
     assert asli[0x0529:0x052C] == bytes([0xCD, 0x6C, 0x05])
     assert asli[0x04F6:0x04F9] == bytes([0xCD, 0x3A, 0x26])
     assert asli[0x00E4:0x00F4] == b"\xff" * 16
-    for id_pesan in range(84, 91):
+    for id_pesan in list(range(84, 91)) + list(range(94, 98)):
         awal = 0x3421 + id_pesan * 3
         assert asli[awal:awal + 3] == bytes([0xD1, 0x75, 0x07]), \
             f"id pesan {id_pesan} bukan placeholder"
-    for bank, alamat in [(14, 0x6260), (14, 0x6268), (14, 0x6766),
-                         (14, 0x676E), (46, 0x6208), (46, 0x6210),
-                         (46, 0x6701), (46, 0x6709)]:
+    for bank, alamat in [(14, 0x5BAE), (14, 0x5BB6), (14, 0x6260),
+                         (14, 0x6268), (14, 0x6766), (14, 0x676E),
+                         (46, 0x5B63), (46, 0x5B6B), (46, 0x6208),
+                         (46, 0x6210), (46, 0x6701), (46, 0x6709)]:
         awal = offset(bank, alamat)
         assert asli[awal:awal + 3] == bytes([0xCD, 0x7F, 0x21]), \
             f"call soil {bank}:{alamat:#x} berubah"
@@ -416,33 +418,45 @@ def main():
     izin = [(0x014E, 0x0150), (0x00E4, 0x00F4), (0x0529, 0x052C),
             (0x04F6, 0x04F9), (0x3FE6, 0x3FF3),
             (0x3421 + 84 * 3, 0x3421 + 91 * 3),
-            (offset(9, 0x7600), offset(9, 0x7700)),  # dispatcher
+            (0x3421 + 94 * 3, 0x3421 + 98 * 3),
+            (offset(9, 0x7EBB), 10 * 0x4000),  # dispatcher v4
             (offset(11, 0x7C17), 12 * 0x4000),      # dialog kota
-            (offset(15, 0x7900), 16 * 0x4000),
+            (offset(28, 0x7E88), 29 * 0x4000),      # dialog papan/Tia
+            (offset(36, 0x7E2B), 37 * 0x4000),      # dialog district A
+            (offset(62, 0x7E4A), 63 * 0x4000),      # dialog district B
+            (offset(10, 0x7E7D), 11 * 0x4000),      # stok/terdekat tahap 6
+            (offset(15, 0x78AE), 16 * 0x4000),
+            (offset(14, 0x44E6), offset(14, 0x44E9)),
             (offset(14, 0x5142), offset(14, 0x5145)),
             (offset(14, 0x517B), offset(14, 0x517E)),
+            (offset(14, 0x5BAE), offset(14, 0x5BB1)),
+            (offset(14, 0x5BB6), offset(14, 0x5BB9)),
             (offset(14, 0x6260), offset(14, 0x6263)),
             (offset(14, 0x6268), offset(14, 0x626B)),
-            (offset(14, 0x6766), offset(14, 0x6769)),
+            (offset(14, 0x6761), offset(14, 0x6769)),
             (offset(14, 0x676E), offset(14, 0x6771)),
-            (offset(14, 0x67F8), offset(14, 0x6900)),
+            # Area soil mati: spawn/pintu/interior/entity kota.
+            (offset(14, 0x67F8), offset(14, 0x7EB8)),
+            (offset(46, 0x44C3), offset(46, 0x44C6)),
             (offset(46, 0x511F), offset(46, 0x5122)),
             (offset(46, 0x5158), offset(46, 0x515B)),
+            (offset(46, 0x5B63), offset(46, 0x5B66)),
+            (offset(46, 0x5B6B), offset(46, 0x5B6E)),
             (offset(46, 0x6208), offset(46, 0x620B)),
             (offset(46, 0x6210), offset(46, 0x6213)),
-            (offset(46, 0x6701), offset(46, 0x6704)),
+            (offset(46, 0x66FC), offset(46, 0x6704)),
             (offset(46, 0x6709), offset(46, 0x670C)),
-            (offset(46, 0x6793), offset(46, 0x6880)),
+            (offset(46, 0x6793), offset(46, 0x7E53)),
             # Lapisan tahap 6 + perbaikan shipping.
             (0x00F4, 0x00F5),
             (0x3421 + 91 * 3, 0x3421 + 94 * 3),
             (offset(9, 0x42C2), offset(9, 0x42C5)),
             (offset(41, 0x42B5), offset(41, 0x42B8)),
-            (offset(31, 0x7932), 32 * 0x4000),
+            (offset(31, 0x7932), offset(31, 0x7D91)),
             (offset(28, 0x7ACD), 29 * 0x4000),
             (offset(38, 0x7A63), 39 * 0x4000),
             (offset(6, 0x7B06), 7 * 0x4000),
-            (offset(32, 0x7700), 33 * 0x4000)]
+            (offset(32, 0x7660), 33 * 0x4000)]
     for nama, layout, pintu, tilemaps, (alamat_attr, slot_attr), \
             (alamat_grid, ukuran_grid), sederhana in DISTRICT:
         if sederhana == "interior":
@@ -483,7 +497,7 @@ def main():
     assert terapkan_ips(asli, ips) == mod
     print(f"ROM mod lokal: {out} MD5 {md5(mod)}")
     print(f"byte berubah: {len(beda)}")
-    for nama in ("Mod-HMGBC-KotaTahap6.ips", "Mod-HMGBC-KotaUji.ips"):
+    for nama in ("Mod-HMGBC-KotaTahap7.ips", "Mod-HMGBC-KotaUji.ips"):
         ips_path = Path.home() / "workspace/your_files" / nama
         ips_path.write_bytes(ips)
         print(f"IPS: {ips_path} ({len(ips)} byte) MD5 {md5(ips)}")

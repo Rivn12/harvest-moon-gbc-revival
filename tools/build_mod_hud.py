@@ -36,7 +36,7 @@ WILAYAH_IZIN = [
     (0x0529, 0x052C, "hook call ModeVBlankDispatch"),
     (0x04F6, 0x04F9, "hook call SoundUpdate di VBlankHandler"),
     (0x3FE6, 0x3FF3, "trampoline VBlank akhir bank 0"),
-    (9 * 0x4000 + 0x3600, 9 * 0x4000 + 0x3700, "dispatcher bersama bank 9"),
+    (9 * 0x4000 + 0x3EBB, 10 * 0x4000, "dispatcher v4 bersama bank 9"),
     (32 * 0x4000 + 0x3200, 33 * 0x4000, "kode mod bank 32"),
     (0x014E, 0x0150, "global checksum"),
 ]
@@ -67,7 +67,7 @@ def buat_ips(asli: bytes, mod: bytes) -> bytes:
             # ulang flag mod lain dengan $FF dan mematikannya saat
             # kedua patch diterapkan berurutan.
             if (j < n and asli[j] != mod[j] and j - i <= 8
-                    and not any(i <= f < j for f in (0x00F1, 0x00F2))):
+                    and not any(i <= f < j for f in range(0x00F1, 0x00FA))):
                 i = j
                 while i < n and asli[i] != mod[i]:
                     i += 1

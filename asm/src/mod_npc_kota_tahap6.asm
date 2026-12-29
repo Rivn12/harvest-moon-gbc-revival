@@ -1,4 +1,4 @@
-; Mod NPC kota tahap 6 jalur C — Sari + Raka, Harvest Moon GBC (USA).
+; Mod NPC kota tahap 6/7 jalur C — Sari + Raka, HM GBC (USA).
 ;
 ; Lapisan NPC di atas kota jalan bebas. Integrasi final:
 ; builder menggabungkan file ini + mod_kota_uji.asm jadi satu
@@ -9,16 +9,19 @@
 ;    jadwal pagi kedai mode 12 (168,104) + jualan benih wortel
 ;    200G pilihan YA/TIDAK, siang plaza pusat mode 8 (120,120),
 ;    Minggu district barat mode 11 (120,120), malam pulang.
-; 2. Raka penjaga kios pakan (NPC kota berikutnya): hati/jadwal/
-;    hadiah dasar, pagi district utara mode 10, siang barat
-;    mode 11, Minggu plaza pusat mode 8, malam pulang. Sari dan
-;    Raka tidak pernah satu mode pada slot yang sama.; 3. Sprite bentuk redesain pemilik yang sama, palet beda
-;    (Sari OBJ 3 teal, Raka OBJ 2 oranye), sprite hati
-;    di atas kepala (tile CGB $D7 / DMG $DD, palet OBJ 6 merah).
-;    Refresh tile hati hanya potongan frame ganjil indeks 14/15:
-;    slot itu idle di HUD (genap), NPC farm (0..13) dan kota
-;    (0..11), jadi total tulis VRAM tetap 8 byte/frame di semua
-;    kombinasi toggle (pelajaran LY144 tahap 3).
+; 2. Raka penjaga kios pakan: hati/jadwal/hadiah, pagi district
+;    utara mode 10 (ngobrol lagi membuka toko hewan asli mode
+;    25), siang barat mode 11, Minggu plaza pusat mode 8, malam
+;    pulang. Sari dan Raka tidak pernah satu mode slot sama.
+; 3. Tahap 7 mesin jalan kota: Sari/Raka ikut state/rute/
+;    slot tile dinamis mod_kota_uji.asm — jalan 4 arah seperti
+;    pemain (depan/belakang/kiri/kanan, fase langkah), rute
+;    persegi plaza/district, Sari kedai ke plaza siang dan
+;    Raka utara-pusat-barat siang jalan kaki menyusuri rute,
+;    solid sel grid dipulihkan persis. Hati di atas kepala
+;    (tile $D7/$DD palet 6) refresh 8 byte frame ganjil slot
+;    14 saja; sprite badan slot mesin kota, frame genap HUD,
+;    total tulis VRAM tetap 8 byte/frame semua toggle.
 ;
 ; Integrasi final (sudah dikerjakan, bukan lagi catatan):
 ; - Dispatcher bank 9 $7600 versi superset v2 di file ini
@@ -74,10 +77,6 @@ DEF DIALOG_POS   EQU $CB55
 DEF PILIHAN_DIALOG EQU $CB72  ; 0 kiri (YA), 1 kanan (TIDAK)
 DEF TOMBOL_TAHAN EQU $FF8A
 DEF TOMBOL_BARU  EQU $FF8B
-DEF FLAG_MOD_HUD EQU $00F1
-DEF FLAG_MOD_NPC EQU $00F2
-DEF FLAG_MOD_KOTA EQU $00F3
-DEF FLAG_MOD_TAHAP6 EQU $00F4
 DEF JAM_SRAM     EQU $B882
 DEF TANGGAL_SRAM EQU $B883
 DEF MUSIM_SRAM   EQU $B884
@@ -94,98 +93,24 @@ DEF SESI         EQU $CF10   ; +0 magic $C6, +1 mode, +2 npc
                              ; +3 slot jadwal, +4 x, +5 y,
                              ; +6 level, +7 indeks tile,
                              ; +8 hitung ngobrol sesi
+DEF POST_TAHAP6  EQU $CF19   ; diisi mesin kota: 1 sudah di pos
+DEF REFRESH6_POTONG EQU $CF1A ; potongan tile hati 0/1
+DEF DEKAT6       EQU $CF1B   ; hasil KotaLebihDekat6
+DEF JARAK6       EQU $CF1C
+DEF TEMP6_IDX    EQU $CF1D
+DEF TEMP6_ARAH   EQU $CF1E
+DEF TEMP6_SLOT   EQU $CF1F
+DEF TEMP6_FASE   EQU $CEF7
+DEF TEMP6_BUFFER EQU $CEF8
+DEF TEMP6_SET    EQU $CEF9
+DEF TEMP6_CERMIN EQU $CEFA
 DEF HARGA_WORTEL EQU 200
 DEF ITEM_WORTEL  EQU $50
 
 ; --- Flag tahap 6 ---
+INCLUDE "mod_bersama.inc"
 SECTION "tahap6_flag", ROM0[$00F4]
     db 1
-
-; --- Hook + trampoline (pola sama HUD/NPC/kota; alamat label
-; dispatcher di file ini, karena trampoline kota menunjuk
-; dispatcher VBlank kota di $762C yang beda posisi) ---
-SECTION "tahap6_hook_append", ROM0[$0529]
-    call ModTrampolineAppend6
-SECTION "tahap6_hook_vblank", ROM0[$04F6]
-    call ModTrampolineVBlank6
-SECTION "tahap6_trampoline_append", ROM0[$00E4]
-ModTrampolineAppend6:
-    call $056C              ; ModeVBlankDispatch asli
-    ld hl, ModDispatcherAppend
-    ld a, BANK(ModDispatcherAppend)
-    jp $217F
-SECTION "tahap6_trampoline_vblank", ROM0[$3FE6]
-ModTrampolineVBlank6:
-    push hl
-    ld hl, ModDispatcherVBlank
-    ld a, BANK(ModDispatcherVBlank)
-    call $217F
-    pop hl
-    jp $263A                ; SoundUpdate asli
-
-; --- Dispatcher superset v2 bank 9 (HUD + NPC farm + kota +
-; tahap 6). Menggantikan dispatcher kota bila tahap 6 terakhir.
-SECTION "tahap6_dispatcher", ROMX[$7600], BANK[9]
-ModDispatcherAppend:
-    ld a, [FLAG_MOD_HUD]
-    cp 1
-    jr nz, .cek_npc
-    ld hl, $7200
-    ld a, 32
-    call $217F
-.cek_npc:
-    ld a, [FLAG_MOD_NPC]
-    cp 1
-    jr nz, .cek_kota
-    ld hl, $7600
-    ld a, 41
-    call $217F
-.cek_kota:
-    ld a, [FLAG_MOD_KOTA]
-    cp 1
-    jr nz, .selesai         ; tahap 6 butuh kota (district/kedai)
-    ld hl, $7900
-    ld a, 15
-    call $217F              ; append kota (Tia + interior 1-3)
-    ld a, [FLAG_MOD_TAHAP6]
-    cp 1
-    ret nz
-    ld hl, $7700
-    ld a, 32
-    jp $217F
-.selesai:
-    ret
-ModDispatcherVBlank:
-    ld a, [FLAG_MOD_HUD]
-    cp 1
-    jr nz, .cek_npc
-    ld hl, $7400
-    ld a, 32
-    call $217F
-.cek_npc:
-    ld a, [FLAG_MOD_NPC]
-    cp 1
-    jr nz, .cek_kota
-    ld hl, $7700
-    ld a, 41
-    call $217F
-.cek_kota:
-    ld a, [FLAG_MOD_KOTA]
-    cp 1
-    jr nz, .selesai
-    ld a, [FLAG_MOD_TAHAP6]
-    cp 1
-    jr nz, .kota_saja
-    ld hl, $7900
-    ld a, 32
-    call $217F              ; tahap 6 dulu: dialog baru dibuka
-                            ; membuat dialog kota lama skip
-.kota_saja:
-    ld hl, $7A00
-    ld a, 15
-    jp $217F                ; refresh tile + palet Sari kota
-.selesai:
-    ret
 
 ; --- Entri tabel pesan 84, 91, 92, 93 ---
 SECTION "tahap6_pesan_sari_a", ROM0[$3421 + 84 * 3]
@@ -229,8 +154,11 @@ INCLUDE "dialog_kota_tahap6_raka_b.inc"
 CallbackRakaB:
     ret
 
-; --- Append sprite NPC kota terjadwal (bank 32 $7700) ---
-SECTION "tahap6_append", ROMX[$7700], BANK[32]
+; --- Append sprite Sari/Raka mesin jalan (bank 32 $7660,
+; sesudah tile HUD berakhir $764B) ---
+; Posisi/arah/fase/slot dari daftar hadir mesin kota; hati
+; di atas kepala. Tile slot dinamis sama NPC kota lain.
+SECTION "tahap6_append", ROMX[$7660], BANK[32]
 NpcKota6Append:
     push af
     push bc
@@ -243,23 +171,41 @@ NpcKota6Append:
     ld b, a
     ld a, [MODE_GAME]
     cp b
-    jr nz, .selesai         ; sesi basi sesudah warp
+    jr nz, .selesai
     ld a, [SESI + 2]
     cp 2
-    jr nc, .selesai         ; tidak ada NPC / nilai sampah
-    ; Validasi posisi hanya dua titik jadwal yang sah.
-    ld a, [SESI + 4]
-    cp 120
-    jr z, .x_ok
-    cp 168
-    jr nz, .selesai
-.x_ok:
-    ld a, [SESI + 5]
-    cp 104
-    jr z, .posisi_ok
-    cp 120
-    jr nz, .selesai
-.posisi_ok:
+    jr nc, .selesai
+    add a, 8
+    ld [TEMP6_IDX], a
+    ; Cari entri hadir Sari/Raka.
+    ld a, [$CFBE]           ; HADIR_JUMLAH mesin kota
+    or a
+    jr z, .selesai
+    ld b, a
+    ld hl, $CF66            ; HADIR mesin kota
+.cari:
+    ld a, [TEMP6_IDX]
+    cp [hl]
+    jr z, .ketemu
+    ld de, 12
+    add hl, de
+    dec b
+    jr nz, .cari
+    jr .selesai
+.ketemu:
+    inc hl
+    ld a, [hl+]
+    ld [SESI + 4], a
+    ld a, [hl+]
+    ld [SESI + 5], a
+    ld a, [hl]
+    ld [TEMP6_ARAH], a
+    ld de, 5
+    add hl, de
+    ld a, [hl+]
+    ld [TEMP6_SLOT], a
+    ld a, [hl]
+    ld [TEMP6_FASE], a
     call GambarNpcKota6
 .selesai:
     pop hl
@@ -268,9 +214,48 @@ NpcKota6Append:
     pop af
     ret
 
-; Gambar 6 sprite badan + 1 hati. Pola clipping sama NPC farm:
-; dx/dy -96..95, baris di luar layar disembunyikan per baris.
+; Gambar 6 sprite badan + 1 hati dari slot mesin jalan.
 GambarNpcKota6:
+    ld a, [TEMP6_SLOT]
+    cp 3
+    ret nc
+    add a, a
+    add a, a
+    add a, a
+    ld hl, $CF8A            ; SLOT_NPC mesin kota
+    rst $38
+    ld a, [hl]
+    ld b, a
+    ld a, [TEMP6_IDX]
+    cp b
+    ret nz
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    ld a, [hl]
+    ld [TEMP6_BUFFER], a
+    dec hl
+    dec hl
+    ld a, [TEMP6_BUFFER]
+    or a
+    jr z, .buffer_ok
+    inc hl
+.buffer_ok:
+    ld a, [hl]
+    cp 3
+    ret nc
+    ld [TEMP6_SET], a       ; arah set tampil
+    ld a, [FLAG_CGB]
+    or a
+    jr nz, .siap
+    ld a, [TEMP6_ARAH]
+    call ArahSet6
+    ld b, a
+    ld a, [TEMP6_SET]
+    cp b
+    ret nz                  ; DMG sembunyi selagi muat arah
+.siap:
     ldh a, [OAM_TERPAKAI]
     cp 160 - 28 + 1
     ret nc
@@ -285,17 +270,16 @@ GambarNpcKota6:
     ld a, [PEMAIN_X]
     ld c, a
     ld a, b
-    sub c                   ; dx bertanda dalam byte
+    sub c
     ld d, a
     cp 96
-    jr c, .dx_ok            ; 0..95
+    jr c, .dx_ok
     cp 160
-    ret c                   ; 96..159 di luar
-    ; 160..255 = -96..-1
+    ret c
 .dx_ok:
     ld a, [PEMAIN_LAYAR_X]
     add a, d
-    ld d, a                 ; D = OAM x kiri
+    ld d, a
     cp 169
     ret nc
     ld a, [SESI + 5]
@@ -313,7 +297,13 @@ GambarNpcKota6:
     ld a, [PEMAIN_LAYAR_Y]
     sub 8
     add a, e
-    ld e, a                 ; E = OAM y baris bawah
+    ld e, a
+    ld a, [TEMP6_FASE]
+    and 1
+    jr z, .tanpa_bob
+    dec e
+.tanpa_bob:
+    ld a, e
     cp 161
     ret nc
     ldh a, [OAM_TERPAKAI]
@@ -347,7 +337,6 @@ GambarNpcKota6:
     ld e, a
     dec c
     jr nz, .baris
-    ; Hati di atas kepala.
     ld a, e
     cp 161
     jr c, .hati_y_ok
@@ -363,52 +352,145 @@ GambarNpcKota6:
     ldh [OAM_TERPAKAI], a
     ret
 
-; Tile + atribut sprite berikutnya (indeks SESI+7: 0..5 badan,
-; 6 hati). CGB badan $D0-$D5 bank 1 palet Sari 3 / Raka 2,
-; hati $D7 palet 6. DMG badan celah kota, hati $DD, OBP0.
+ArahSet6:
+    or a
+    ret z
+    cp 3
+    ld a, 1
+    ret z
+    ld a, 2
+    ret
+
+; Tile + atribut sprite berikutnya (0..5 badan, 6 hati).
+; Fase/cermin/flip sama append NPC kota.
 TulisTileAttr6:
     push bc
     push de
-    ld a, [FLAG_CGB]
-    or a
-    ld de, TabelTileId6Dmg
-    jr z, .pilih
-    ld de, TabelTileId6Cgb
-.pilih:
     ld a, [SESI + 7]
     inc a
     ld [SESI + 7], a
     dec a
-    add a, e
-    ld e, a
-    jr nc, .tanpa_carry
-    inc d
-.tanpa_carry:
-    ld a, [de]
-    ld [hl+], a
+    ld b, a
+    ld a, b
+    cp 6
+    jp z, .hati
+    xor a
+    ld [TEMP6_CERMIN], a
+    ld a, [TEMP6_SET]
+    cp 2
+    jr nz, .cek_fase_cermin
+    ld a, [TEMP6_ARAH]
+    cp 1
+    jr nz, .tanpa_cermin
+    jr .cermin
+.cek_fase_cermin:
+    ld a, [TEMP6_FASE]
+    cp 3
+    jr nz, .tanpa_cermin
+.cermin:
+    ld a, 1
+    ld [TEMP6_CERMIN], a
+.tanpa_cermin:
+    ld a, b
+    and 1
+    ld c, a
+    ld a, [TEMP6_CERMIN]
+    xor c
+    ld c, a
+    ld a, b
+    and $FE
+    add a, c
+    ld b, a
+    ld a, b
+    cp 2
+    jr nc, .offset_ok
+    ld a, [TEMP6_FASE]
+    and 1
+    jr z, .offset_ok
+    ld a, [TEMP6_FASE]
+    cp 3
+    jr nz, .langkah
+    ld a, [TEMP6_SET]
+    cp 2
+    jr z, .offset_ok
+.langkah:
+    ld a, b
+    add a, 6
+    ld b, a
+.offset_ok:
     ld a, [FLAG_CGB]
     or a
-    ld a, $00
-    jr z, .atribut
-    ld a, [SESI + 7]
-    cp 7
-    ld a, $0E               ; hati palet OBJ 6 + bank 1
-    jr z, .atribut
+    jr z, .dmg
+    ld a, [TEMP6_SLOT]
+    swap a
+    ld c, a
+    ld a, [TEMP6_BUFFER]
+    add a, a
+    add a, a
+    add a, a
+    add a, c
+    add a, $A0
+    add a, b
+    ld [hl+], a
     ld a, [SESI + 2]
     or a
     ld a, $0B               ; Sari palet OBJ 3 + bank 1
     jr z, .atribut
     ld a, $0A               ; Raka palet OBJ 2 + bank 1
+    jr .atribut
+.dmg:
+    push hl
+    ld a, [TEMP6_SLOT]
+    add a, a
+    add a, a
+    add a, a
+    add a, b
+    ld hl, TabelTileSlotDmg6
+    rst $38
+    ld a, [hl]
+    pop hl
+    ld [hl+], a
+    xor a
+    jr .atribut
+.hati:
+    ld a, [FLAG_CGB]
+    or a
+    ld a, $DD
+    jr z, .hati_tile
+    ld a, $D7
+.hati_tile:
+    ld [hl+], a
+    ld a, [FLAG_CGB]
+    or a
+    ld a, $0E
+    jr nz, .atribut
+    xor a
 .atribut:
+    ld b, a
+    ld a, [SESI + 7]
+    cp 7
+    jr z, .simpan_atribut   ; hati tidak flip
+    ld a, [TEMP6_ARAH]
+    cp 1
+    jr z, .flip
+    ld a, [TEMP6_CERMIN]
+    or a
+    jr z, .simpan_atribut
+.flip:
+    ld a, b
+    or $20
+    ld b, a
+.simpan_atribut:
+    ld a, b
     ld [hl+], a
     pop de
     pop bc
     ret
 
-TabelTileId6Cgb:
-    db $D0, $D1, $D2, $D3, $D4, $D5, $D7
-TabelTileId6Dmg:
-    db $CA, $CB, $CC, $CD, $DA, $DB, $DD
+TabelTileSlotDmg6:
+    db $CA, $CB, $CC, $CD, $DA, $DB, $CE, $CF
+    db $B8, $B9, $BA, $BD, $BE, $BF, $C8, $C9
+    db $D8, $D9, $DE, $F0, $F1, $08, $09, $15
 
 ; --- VBlank tahap 6: jadwal + hati + interaksi + palet +
 ; refresh hati (bank 32 $7900) ---
@@ -439,8 +521,9 @@ NpcKota6VBlank:
 .mode_kota:
     call AktifkanSram6
     call InisialisasiHati6  ; kedua blok, level diperbarui
-    call HitungJadwal6      ; sesi NPC/posisi/slot/level
-    call RefreshTileHati6   ; hanya slot frame idle 14/15
+    call HitungJadwal6      ; sesi NPC/slot/level; posisi+gerak
+                            ; +solid mesin jalan kota sesudah ini
+    call RefreshSprite6     ; hati frame ganjil slot 14 saja
     call CekInteraksi6
     ld a, [FLAG_CGB]
     or a
@@ -537,7 +620,10 @@ BlokHatiSesi:
     ld hl, HATI_RAKA
     ret
 
-; Jadwal dari jam + hari pekan (rumus sama NPC farm).
+; Jadwal sesi dari jam + hari pekan. Posisi/gerak/solid milik
+; mesin jalan kota (state idx 8 Sari, 9 Raka); di sini hanya
+; NPC sesi, slot dialog, level hati. Jendela transisi 30
+; menit ikut supaya dialog jalan saat NPC datang/pulang.
 ; Slot 0 pagi, 1 siang, 2 Minggu, 3 pulang.
 HitungJadwal6:
     ld a, $C6
@@ -547,22 +633,30 @@ HitungJadwal6:
     ld a, $FF
     ld [SESI + 2], a
     ld a, [JAM_SRAM]
-    cp 6
+    add a, a
+    add a, a
+    ld b, a
+    ld a, [$B881]           ; menit satuan 4 menit
+    srl a
+    srl a
+    add a, b
+    ld b, a                 ; waktu satuan 15 menit
+    cp 22
     jp c, .pulang
-    cp 18
+    cp 74
     jp nc, .pulang
     ld a, [MUSIM_SRAM]
-    ld b, a
+    ld c, a
     add a, a
     add a, a
     add a, a
     add a, a
     add a, a
-    sub b
-    sub b                   ; musim * 30
-    ld b, a
+    sub c
+    sub c
+    ld c, a
     ld a, [TANGGAL_SRAM]
-    add a, b
+    add a, c
 .mod7:
     cp 7
     jr c, .hari_ok
@@ -571,72 +665,64 @@ HitungJadwal6:
 .hari_ok:
     cp 6
     jr z, .minggu
-    ld a, [JAM_SRAM]
-    cp 12
-    jr nc, .siang
-    xor a                   ; slot 0 pagi
-    jr .slot_ok
-.siang:
-    ld a, 1
-    jr .slot_ok
-.minggu:
-    ld a, 2
-.slot_ok:
-    ld [SESI + 3], a
-    ; Tentukan NPC dari (slot, mode).
-    ld b, a
-    ld a, [MODE_GAME]
-    ld c, a
     ld a, b
-    or a
-    jr z, .pagi
-    cp 1
-    jr z, .siang_mode
-    ; Minggu: Sari barat 11, Raka pusat 8
-    ld a, c
-    cp 11
-    jr z, .sari_plaza
-    cp 8
-    jr z, .raka_plaza
-    ret
-.pagi:
-    ld a, c
+    cp 48
+    jr nc, .siang
+    xor a
+    ld [SESI + 3], a
+    ld a, [MODE_GAME]
     cp 12
-    jr nz, .pagi_utara
-    ld a, [$CEF6]           ; SUBAREA_KOTA: 0 kedai saja
-    or a
     jr z, .sari_kedai
-    ret                     ; interior lain: Sari tidak di sini
-.pagi_utara:
-    cp 10
-    jr z, .raka_plaza
-    ret
-.siang_mode:
-    ld a, c
     cp 8
-    jr z, .sari_plaza
-    cp 11
-    jr z, .raka_plaza
+    jr nz, .pagi_utara
+    ld a, b
+    cp 24
+    jr c, .sari_sesi        ; Sari melintas pusat sebelum 06
+    ret
+.pagi_utara:
+    ld a, [MODE_GAME]
+    cp 10
+    jr z, .raka_sesi
     ret
 .sari_kedai:
+    ld a, [$CEF6]
+    or a
+    ret nz
+.sari_sesi:
     xor a
     ld [SESI + 2], a
-    ld a, 168
-    ld [SESI + 4], a
-    ld a, 104
-    ld [SESI + 5], a
     jr .level_sesi
-.sari_plaza:
-    xor a
-    ld [SESI + 2], a
-    jr .plaza
-.raka_plaza:
+.raka_sesi:
     ld a, 1
     ld [SESI + 2], a
-.plaza:
-    ld a, 120
-    ld [SESI + 4], a
-    ld [SESI + 5], a
+    jr .level_sesi
+.siang:
+    ld a, 1
+    ld [SESI + 3], a
+    ld a, [MODE_GAME]
+    cp 8
+    jr z, .siang_pusat
+    cp 12
+    jr z, .sari_kedai
+    cp 10
+    jr z, .raka_sesi
+    cp 11
+    jr z, .raka_sesi
+    ret
+.siang_pusat:
+    ld a, b
+    cp 50
+    jr c, .raka_sesi        ; Raka melintas pusat 12.00-12.30
+    jr .sari_sesi
+.minggu:
+    ld a, 2
+    ld [SESI + 3], a
+    ld a, [MODE_GAME]
+    cp 11
+    jr z, .sari_sesi
+    cp 8
+    jr z, .raka_sesi
+    ret
 .level_sesi:
     call BlokHatiSesi
     inc hl
@@ -648,12 +734,9 @@ HitungJadwal6:
     ld [SESI + 3], a
     ret
 
-; Refresh tile hati level NPC sesi, 8 byte hanya pada potongan
-; frame ganjil 14/15 (idle di semua mod lain).
-RefreshTileHati6:
-    ld a, [SESI + 2]
-    cp 2
-    ret nc
+; Refresh tile hati 8 byte frame ganjil slot 14 saja (slot
+; lain mesin jalan kota, frame genap HUD).
+RefreshSprite6:
     ld a, [FRAME_CTR]
     and 1
     ret z
@@ -661,9 +744,14 @@ RefreshTileHati6:
     srl a
     and 15
     cp 14
-    ret c
-    sub 14                  ; potongan 0/1
-    ld c, a
+    ret nz
+    ld a, [REFRESH6_POTONG]
+    cp 2
+    jr c, .potong_ok
+    xor a
+    ld [REFRESH6_POTONG], a
+.potong_ok:
+    ld b, a
     ld a, [SESI + 6]
     cp 5
     jr c, .level_ok
@@ -672,16 +760,16 @@ RefreshTileHati6:
     add a, a
     add a, a
     add a, a
-    add a, a                ; level * 16
-    ld b, a
-    ld a, c
+    add a, a
+    ld e, a
+    ld a, b
     add a, a
     add a, a
-    add a, a                ; potongan * 8
-    add a, b
+    add a, a
+    add a, e
     ld hl, TabelTileHati6
     rst $38
-    ld a, c
+    ld a, b
     add a, a
     add a, a
     add a, a
@@ -692,7 +780,7 @@ RefreshTileHati6:
     ld a, e
     add a, $70
     ld e, a
-    ld d, $8D               ; $8D70 tile $D7 VRAM bank 1
+    ld d, $8D               ; tile $D7 VRAM bank 1
     ld a, 1
     ldh [$FF4F], a
     jr .salin
@@ -700,7 +788,7 @@ RefreshTileHati6:
     ld a, e
     add a, $D0
     ld e, a
-    ld d, $8D               ; $8DD0 tile $DD
+    ld d, $8D               ; tile $DD
 .salin:
     REPT 8
         ld a, [hl+]
@@ -709,6 +797,10 @@ RefreshTileHati6:
     ENDR
     xor a
     ldh [$FF4F], a
+    ld a, [REFRESH6_POTONG]
+    inc a
+    and 1
+    ld [REFRESH6_POTONG], a
     ret
 
 ; Palet OBJ 2 Raka oranye, 3 Sari teal, 6 hati merah.
@@ -745,42 +837,8 @@ TabelPalet6:
 ; Interaksi: A ngobrol, B tanpa arah hadiah. Zona sekeliling
 ; NPC sama pola farm; dialog aktif mengunci keduanya.
 CekInteraksi6:
-    ; Pengaman kedai: dialog kota sub-area 0 sudah digerbang
-    ; di mod_kota_uji.asm; shim ini tetap mengonsumsi tombol
-    ; A di zona Sari saat Sari tidak terjadwal, supaya tidak
-    ; ada dialog hantu dari jalur mana pun.
-    ld a, [MODE_GAME]
-    cp 12
-    jr nz, .cek_npc
-    ld a, [$CEF6]           ; SUBAREA_KOTA jalur B
-    cp 1
-    jr c, .subarea_kedai
-    cp 4
-    jr c, .cek_npc          ; sub-area lain bukan urusan Sari
-.subarea_kedai:
-    ld a, [SESI + 2]
-    or a
-    jr z, .cek_npc          ; Sari ada, interaksi normal
-    ld a, [DIALOG_ID]
-    cp $FF
-    jr nz, .cek_npc
-    ldh a, [TOMBOL_BARU]
-    bit 0, a
-    jr z, .cek_npc
-    ld a, [PEMAIN_X]
-    sub 168
-    add a, 32
-    cp 64
-    jr nc, .cek_npc
-    ld a, [PEMAIN_Y]
-    sub 104
-    add a, 16
-    cp 56
-    jr nc, .cek_npc
-    ldh a, [TOMBOL_BARU]
-    res 0, a
-    ldh [TOMBOL_BARU], a
-    ret
+    ; Kedai kosong saat Sari tidak terjadwal aman tanpa shim:
+    ; daftar hadir kota sub-area 0 memang kosong tahap 7.
 .cek_npc:
     ld a, [SESI + 2]
     cp 2
@@ -808,12 +866,21 @@ CekInteraksi6:
     ld b, a
     ld a, [PEMAIN_Y]
     sub b
-    add a, 16
-    cp 56
+    add a, 40
+    cp 80
     ret nc
     ldh a, [TOMBOL_BARU]
     bit 0, a
-    jr nz, Ngobrol6
+    jr z, .cek_hadiah
+    ld hl, KotaLebihDekat6
+    ld a, 31
+    call $217F              ; hasil di $CF8E (far-call menimpa A)
+    ld a, [DEKAT6]
+    or a
+    ret nz                  ; entity kota terdekat yang dialog
+    jp Ngobrol6
+.cek_hadiah:
+    ldh a, [TOMBOL_BARU]
     bit 1, a
     ret z
     ldh a, [TOMBOL_TAHAN]
@@ -931,6 +998,9 @@ Ngobrol6:
     ld a, [SESI + 3]
     or a
     jr nz, .dialog_level
+    ld a, [POST_TAHAP6]
+    or a
+    jr z, .dialog_level
     ld a, [MODE_GAME]
     cp 12
     jr nz, .dialog_level
@@ -938,6 +1008,22 @@ Ngobrol6:
     ld b, 1
     jp TampilkanDialog6
 .dialog_level:
+    ; Raka pagi di utara: kios pakan membuka toko hewan asli.
+    ld a, [SESI + 2]
+    cp 1
+    jr nz, .level_biasa
+    ld a, [SESI + 3]
+    or a
+    jr nz, .level_biasa
+    ld a, [POST_TAHAP6]
+    or a
+    jr z, .level_biasa
+    ld a, [MODE_GAME]
+    cp 10
+    jr nz, .level_biasa
+    ld a, 25
+    ld [$CEFB], a           ; WARP_TOKO lapisan kota
+.level_biasa:
     ld a, [TANGGAL_SRAM]
     ld b, a
     ld a, [SESI + 8]
@@ -1041,7 +1127,9 @@ Hadiah6:
     ld a, $FF
     ld [hl], a
     pop af
-    call KurangiStok6
+    ld hl, KurangiStok6
+    ld a, 31
+    call $217F
     call BlokHatiSesi
     push hl
     ld de, 5
@@ -1088,70 +1176,6 @@ Hadiah6:
     ld a, 3
     ld b, 1
     jp TampilkanDialog6
-
-; Kurangi stok item A (benih/pakan) + flag punya bila habis.
-; Pemetaan dari dispatch pakai item bank 1 $5F37.
-KurangiStok6:
-    ld c, a                 ; C = id item
-    ld hl, TabelStok6
-.cari:
-    ld a, [hl]
-    cp $FF
-    ret z                   ; tidak ada stok untuk item ini
-    cp c
-    jr z, .ketemu
-    ld de, 5
-    add hl, de
-    jr .cari
-.ketemu:
-    inc hl
-    ld e, [hl]
-    inc hl
-    ld d, [hl]              ; DE = alamat stok
-    inc hl
-    push hl                 ; alamat flag punya di tabel
-    ld a, [de]
-    or a
-    jr z, .selesai          ; stok 0: jangan underflow
-    dec a
-    ld [de], a
-    jr nz, .selesai
-    pop hl
-    ld e, [hl]
-    inc hl
-    ld d, [hl]
-    xor a
-    ld [de], a              ; flag punya mati saat stok habis
-    ret
-.selesai:
-    pop hl
-    ret
-
-; id item, alamat stok, alamat flag punya.
-TabelStok6:
-    db $03
-    dw $B8DA, $B8B4         ; rumput
-    db $04
-    dw $B8D2, $B8B5         ; turnip
-    db $05
-    dw $B8D3, $B8B6         ; kentang
-    db $06
-    dw $B8D4, $B8B7         ; tomat
-    db $07
-    dw $B8D5, $B8B8         ; jagung
-    db $4E
-    dw $B8D6, $B8B9         ; terong
-    db $4F
-    dw $B8D7, $B8BA         ; kacang
-    db $50
-    dw $B8D8, $B8BB         ; wortel
-    db $51
-    dw $B8D9, $B8BC         ; brokoli
-    db $10
-    dw $B946, $B8C0         ; pakan sapi
-    db $11
-    dw $B947, $B8C1         ; pakan ayam
-    db $FF
 
 ; Tampilkan dialog NPC sesi: A indeks satuan, B grup (0 A, 1 B).
 ; Id pesan dari tabel: Sari A 84, Raka A 91, Sari B 92,
@@ -1304,3 +1328,168 @@ TabelTileHati6:
     db $00,$7E, $00,$3C, $00,$18, $00,$00
     db $00,$66, $60,$FF, $00,$FF, $00,$FF
     db $00,$7E, $00,$3C, $00,$18, $00,$00
+
+; Stok + dialog terdekat bank 10 (dipindah integrasi tahap 7:
+; bank 31 $7D91 dipakai interaksi rumah nikah; far-call VBlank bank 32). Gerak/solid/sprite
+; Sari/Raka sekarang mesin jalan kota.
+SECTION "tahap6_gerak", ROMX[$7E7D], BANK[10]
+; Kurangi stok item A (benih/pakan) + flag punya bila habis.
+; Pemetaan dari dispatch pakai item bank 1 $5F37.
+KurangiStok6:
+    ld c, a                 ; C = id item
+    ld hl, TabelStok6
+.cari:
+    ld a, [hl]
+    cp $FF
+    ret z                   ; tidak ada stok untuk item ini
+    cp c
+    jr z, .ketemu
+    ld de, 5
+    add hl, de
+    jr .cari
+.ketemu:
+    inc hl
+    ld e, [hl]
+    inc hl
+    ld d, [hl]              ; DE = alamat stok
+    inc hl
+    push hl                 ; alamat flag punya di tabel
+    ld a, [de]
+    or a
+    jr z, .selesai          ; stok 0: jangan underflow
+    dec a
+    ld [de], a
+    jr nz, .selesai
+    pop hl
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    xor a
+    ld [de], a              ; flag punya mati saat stok habis
+    ret
+.selesai:
+    pop hl
+    ret
+
+; id item, alamat stok, alamat flag punya.
+TabelStok6:
+    db $03
+    dw $B8DA, $B8B4         ; rumput
+    db $04
+    dw $B8D2, $B8B5         ; turnip
+    db $05
+    dw $B8D3, $B8B6         ; kentang
+    db $06
+    dw $B8D4, $B8B7         ; tomat
+    db $07
+    dw $B8D5, $B8B8         ; jagung
+    db $4E
+    dw $B8D6, $B8B9         ; terong
+    db $4F
+    dw $B8D7, $B8BA         ; kacang
+    db $50
+    dw $B8D8, $B8BB         ; wortel
+    db $51
+    dw $B8D9, $B8BC         ; brokoli
+    db $10
+    dw $B946, $B8C0         ; pakan sapi
+    db $11
+    dw $B947, $B8C1         ; pakan ayam
+    db $FF
+
+
+; Hasil DEKAT6=1 bila entity kota hadir lebih dekat daripada
+; Sari/Raka sesi (jarak Manhattan), supaya dialog A memilih
+; NPC terdekat saat jalur berkeliaran berdekatan.
+KotaLebihDekat6:
+    push bc
+    push de
+    push hl
+    ld a, [SESI + 4]
+    ld b, a
+    ld a, [PEMAIN_X]
+    sub b
+    jr nc, .dx6_ok
+    cpl
+    inc a
+.dx6_ok:
+    ld d, a
+    ld a, [SESI + 5]
+    ld b, a
+    ld a, [PEMAIN_Y]
+    sub b
+    jr nc, .dy6_ok
+    cpl
+    inc a
+.dy6_ok:
+    add a, d
+    ld [JARAK6], a           ; jarak Sari/Raka
+    xor a
+    ld [DEKAT6], a
+    ; Byte jumlah hadir bisa ditimpa game sebelum VBlank kota
+    ; membangunnya lagi; pindai 3 entri mentah yang valid.
+    ld b, 3
+    ld hl, $CF66            ; entri hadir pertama
+.loop:
+    push bc
+    push hl
+    ld a, [hl]
+    cp 8
+    jr nc, .jauh            ; Sari/Raka sendiri bukan pesaing
+    push hl
+    ld de, 11
+    add hl, de
+    ld a, [hl]
+    pop hl
+    or a
+    jr z, .jauh
+    cp 4
+    jr nc, .jauh
+    inc hl
+    ld a, [hl]
+    ld c, a
+    ld a, [PEMAIN_X]
+    sub c
+    jr nc, .dx_ok
+    cpl
+    inc a
+.dx_ok:
+    cp 48
+    jr nc, .jauh
+    ld d, a
+    inc hl
+    ld a, [hl]
+    ld c, a
+    ld a, [PEMAIN_Y]
+    sub c
+    jr nc, .dy_ok
+    cpl
+    inc a
+.dy_ok:
+    cp 48
+    jr nc, .jauh
+    add a, d
+    ld c, a
+    ld a, [JARAK6]
+    cp c
+    jr c, .jauh
+    jr z, .jauh
+    pop hl
+    pop bc
+    ld a, 1
+    ld [DEKAT6], a
+    jr .selesai
+.jauh:
+    pop hl
+    ld de, 12
+    add hl, de
+    pop bc
+    dec b
+    jr nz, .loop
+.tidak:
+    xor a
+.selesai:
+    pop hl
+    pop de
+    pop bc
+    ret

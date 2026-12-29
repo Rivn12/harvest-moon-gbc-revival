@@ -320,3 +320,21 @@ memperbaiki bug shipping di CGB + DMG. Laporan akhir:
 `LAPORAN-TAHAP6.md`; detail jalur di `LAPORAN-TAHAP6-JALUR-*.md`,
 sistem kota asli di `docs/sistem-kota.md`, kota jalan bebas di
 `docs/keliling-map.md`.
+
+
+## Tahap 7 — integrasi final ala FoMT (29 Desember 2026)
+
+| Ukuran | Nilai |
+|---|---|
+| IPS final | 9 IPS, dispatcher v4 identik, urutan bebas sesudah teks |
+| NPC jalan | farm, pasangan, anak, kota: 4 arah, fase kaki, solid |
+| Kota | 8 interior, district utara/barat, toko asli mode 20-26 |
+| Keluarga | lamaran hati >= 90, upacara, hamil, anak lahir/besar |
+| Fitur | kambing reskin mesin sapi, tas 99, festival, snapshot |
+| Readable | 132.210 byte = 12,61% ROM; C 0% |
+| Toggle | 32/32 kelompok utama CGB+DMG + matriks fitur final |
+| Hardware asli | belum dites |
+
+Mekanisme Friends of Mineral Town yang ditiru sebatas muat
+mesin GBC dan yang belum muat dicatat di
+`docs/mekanisme-fomt.md`.

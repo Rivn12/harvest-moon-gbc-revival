@@ -92,11 +92,11 @@ def bar(pb):
 
 
 def npc_cgb(pb):
-    return [e for e in oam(pb) if e[3] == 0x0E and 0xD0 <= e[2] <= 0xD5]
+    return [e for e in oam(pb) if e[3] & 0x0F == 0x0E and 0xD0 <= e[2] <= 0xD7]
 
 
 def hati_cgb(pb):
-    return [e for e in oam(pb) if e[3] == 0x0E and e[2] == 0xD6]
+    return [e for e in oam(pb) if e[3] & 0x0F == 0x0E and e[2] == 0xD8]
 
 
 def npc_dmg(pb):
